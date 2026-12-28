@@ -2613,7 +2613,7 @@ function exportJSON(){
 function importJSON(input){
   const file = input.files?.[0]; if(!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try{
       const parsed = JSON.parse(reader.result);
       if(!parsed || typeof parsed !== 'object') throw new Error();
@@ -2621,11 +2621,42 @@ function importJSON(input){
       applyIncomingState(parsed);
       applyAccentColor(state.config.accentColor || '');
       activeCat = 'all'; editingProductId = null; productDraft = null;
-      save(true); renderSeller(); toast('Données importées et synchronisées');
+      const b64 = countBase64Images();
+      if(b64 > 0 && supabaseClient && supabaseClient.storage){
+        toast(`Optimisation de ${b64} image(s) avant envoi…`);
+        await migrateImagesToStorageSilent();
+      }
+      await syncToSupabase(true);
+      writeLocalCache();
+      renderSeller(); renderClient();
+      toast('Données importées et synchronisées');
     }catch(e){ toast('Fichier JSON invalide'); }
     input.value = '';
   };
   reader.readAsText(file);
+}
+async function migrateImagesToStorageSilent(){
+  for(const p of (state.products || [])){
+    if(Array.isArray(p.images)){
+      for(let i = 0; i < p.images.length; i++){
+        if(isDataImage(p.images[i])) p.images[i] = await uploadDataUrlToStorage(p.images[i], 'products');
+      }
+    }
+  }
+  for(const k of ['heroImage','bannerTwoImage','logoImage','introBgImage','introTextImage']){
+    if(isDataImage(state.config?.[k])) state.config[k] = await uploadDataUrlToStorage(state.config[k], 'config');
+  }
+  if(Array.isArray(state.config?.editorialImages)){
+    for(let i = 0; i < state.config.editorialImages.length; i++){
+      if(isDataImage(state.config.editorialImages[i])) state.config.editorialImages[i] = await uploadDataUrlToStorage(state.config.editorialImages[i], 'editorial');
+    }
+  }
+  if(Array.isArray(state.config?.pageBanners)){
+    for(const b of state.config.pageBanners){ if(b && isDataImage(b.image)) b.image = await uploadDataUrlToStorage(b.image, 'banners'); }
+  }
+  if(Array.isArray(state.config?.carousel)){
+    for(const c of state.config.carousel){ if(c && isDataImage(c.image)) c.image = await uploadDataUrlToStorage(c.image, 'carousel'); }
+  }
 }
 function resetDemo(){
   if(!confirm('Réinitialiser toutes les données avec la démo AHMED STORE ?')) return;
@@ -2696,6 +2727,6 @@ handleAdminRoute();
 setTimeout(hideBootLoader, SYNC_TIMEOUT_MS + 500);
 loadFromSupabase();
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7140318bf40c7a0',t:'MTc5ODQ5NzA1Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7140318bf40c7a0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a71412911854de3e',t:'MTc5ODQ5NzY4Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a71412911854de3e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
 </html>

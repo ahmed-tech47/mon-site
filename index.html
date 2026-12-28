@@ -29,21 +29,18 @@
   .hidden{display:none!important}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
-  /* Bandeau défilant : mouvement continu de gauche à droite */
   .marquee{height:42px;background:var(--blue);color:#fff;overflow:hidden;display:flex;align-items:center;position:relative}
   .marquee-track{display:flex;width:max-content;will-change:transform;animation:marqueeLR 34s linear infinite}
   .marquee-segment{flex:none;display:flex;align-items:center;white-space:nowrap;padding:0 16px;font-size:11px;font-weight:800;letter-spacing:.75px}
   .marquee-star{color:#fff;opacity:.72;margin:0 15px;font-size:10px}
   @keyframes marqueeLR{from{transform:translateX(-25%)}to{transform:translateX(0)}}
 
-  /* Barre de réseaux sociaux */
   .social-bar{height:46px;background:#20242B;display:flex;align-items:center;justify-content:center;gap:22px;padding:0 14px}
   .social-link{color:#fff;display:inline-flex;align-items:center;justify-content:center;opacity:.9;text-decoration:none;transition:opacity .15s}
   .social-link:hover{opacity:1}
   .social-link svg{width:17px;height:17px;display:block;overflow:visible}
   .social-link.snapchat-link svg{width:19px;height:19px}
 
-  /* En-tête centré comme sur la référence */
   .site-header{background:#fff;border-bottom:1px solid var(--line);position:relative;z-index:30}
   .header-inner{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:48px minmax(0,1fr) 96px;align-items:center;padding:11px 16px;min-height:76px}
   .icon-btn{width:40px;height:40px;border:0;background:transparent;color:#333B47;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;padding:0}
@@ -67,7 +64,6 @@
   .category-btn.active{color:var(--blue)}
   .category-btn.active::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--blue)}
 
-  /* Contenu et bannière commerciale */
   .main-content{max-width:1080px;margin:0 auto;padding:14px 14px 100px}
   .hero{position:relative;height:clamp(430px,62vh,580px);border-radius:20px;overflow:hidden;background:#263238;color:#fff}
   .hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
@@ -83,7 +79,6 @@
   .section-head span{font-size:11px;color:var(--muted);font-weight:700}
   .page-title{margin-bottom:14px}
 
-  /* Cartes produits et cadres photo compacts */
   .product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .product-card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
   .product-photo{position:relative;aspect-ratio:1/1.12;background:#F1F3F5;overflow:hidden;margin:7px 7px 0;border-radius:8px;border:1px solid #EDF0F2}
@@ -114,7 +109,6 @@
   .empty-state h3{color:var(--ink);font-size:15px;margin:0 0 6px}
   .empty-state p{font-size:12px;margin:0 0 16px}
 
-  /* Navigation basse à quatre icônes */
   .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:50;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   .bottom-nav-inner{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
   .nav-item{position:relative;border:0;background:transparent;color:#7A8492;padding:13px 8px 12px;display:flex;align-items:center;justify-content:center}
@@ -122,7 +116,6 @@
   .nav-item.active{color:var(--blue)}
   .nav-count{position:absolute;top:7px;left:calc(50% + 8px);min-width:17px;height:17px;border-radius:999px;background:var(--blue);color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;border:2px solid #fff}
 
-  /* Fenêtres et formulaires */
   .overlay{position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.5);display:none;align-items:flex-end;justify-content:center}
   .overlay.open{display:flex}
   .sheet{width:100%;max-width:560px;max-height:92vh;background:#fff;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}
@@ -164,7 +157,6 @@
   .pay-btn.wa .pay-icon{color:#1DA851}
   .summary-note{font-size:11px;color:var(--muted);line-height:1.5;margin:12px 0}
 
-  /* Panier et compte */
   .cart-layout{display:grid;gap:16px}
   .cart-item{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:9px}
   .cart-item img{width:62px;height:76px;object-fit:cover;border-radius:7px;flex:none;background:#F1F3F5}
@@ -190,10 +182,7 @@
   .order-row strong{font-size:11px;display:block}
   .order-row span{font-size:10px;color:var(--muted)}
   .contact-links{display:flex;flex-wrap:wrap;gap:7px}
-  .seller-access{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .seller-access p{font-size:11px;color:var(--muted);margin:0}
 
-  /* Menu latéral */
   .drawer{width:min(86vw,340px);height:100%;background:#fff;margin-right:auto;display:flex;flex-direction:column;animation:slideIn .2s ease-out}
   @keyframes slideIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}
   .drawer-header{padding:18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -204,14 +193,11 @@
   .drawer-link:hover{color:var(--blue)}
   .drawer-section{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 6px}
 
-  /* Code vendeur */
   .pin-box{text-align:center;max-width:360px;margin:auto}
   .pin-box h3{font-size:19px;margin:0 0 6px}
   .pin-box p{font-size:12px;color:var(--muted);margin:0 0 16px}
-  .pin-input{text-align:center;letter-spacing:8px;font-size:18px;font-weight:800}
   .pin-error{color:#B91C1C;font-size:12px;font-weight:700;margin-top:8px}
 
-  /* Espace vendeur plein écran */
   .seller-full{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;flex-direction:column}
   .seller-full.open{display:flex}
   .seller-top{background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -253,7 +239,6 @@
   .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%) translateY(12px);background:#17202A;color:#fff;padding:11px 16px;border-radius:8px;font-size:12px;font-weight:700;z-index:120;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-  /* Palette professionnel : bleu ciel, blanc nuage et rouge ambré */
   :root{
     --blue:#0099FF;
     --blue-dark:#007FCC;
@@ -272,7 +257,6 @@
   .site-header,.bottom-nav,.sheet,.drawer{background:var(--white)}
   .input:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(0,153,255,.12)}
 
-  /* Navigation photo : flèches visibles et swipe tactile */
   .product-photo,.modal-photo-wrap{touch-action:pan-y}
   .photo-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:27px;height:27px;border:1px solid rgba(0,153,255,.18);border-radius:50%;background:rgba(253,253,254,.94);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;line-height:1;padding:0;box-shadow:0 2px 5px rgba(23,32,42,.08)}
   .photo-arrow:hover{background:#fff;color:var(--blue-dark)}
@@ -286,7 +270,6 @@
   .modal-dot{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.55;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
   .modal-dot.active{width:15px;border-radius:5px;opacity:1}
 
-  /* Cartes de paiement sélectionnables */
   .payment-section{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
   .payment-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
   .payment-heading h3{font-size:14px;margin:0}
@@ -310,7 +293,6 @@
   .checkout-confirm{width:100%;margin-top:12px;background:var(--accent)}
   .checkout-confirm:hover{background:var(--accent-dark)}
 
-  /* Pied de page et mentions légales */
   .site-footer{max-width:1080px;margin:0 auto;padding:20px 14px 94px;border-top:1px solid var(--line)}
   .footer-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .footer-brand{display:flex;align-items:center;gap:10px;min-width:0}
@@ -352,7 +334,6 @@
     .seller-product{align-items:flex-start;flex-wrap:wrap}
     .seller-product-actions{width:100%;justify-content:flex-end}
   }
-  /* Charte finale rouge sobre et titre de marque élégant */
   :root{
     --blue:#E11D2E;
     --blue-dark:#B91C1C;
@@ -375,12 +356,10 @@
   .wave-copy-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
   .wave-copy-actions .secondary-btn{flex:1;font-size:10px;padding:8px}
   .wave-message{font-size:10px;line-height:1.5;color:#6B7280;margin:9px 0 0;overflow-wrap:anywhere}
-  /* Titre de marque sans serif, épuré et lisible */
   .brand-name{font-family:Manrope,Inter,ui-sans-serif,system-ui,sans-serif;font-size:clamp(22px,4.5vw,29px);font-weight:800;letter-spacing:-.65px;line-height:1.08;text-transform:uppercase}
   .footer-brand strong{font-family:Manrope,Inter,ui-sans-serif,system-ui,sans-serif;font-size:17px;letter-spacing:-.3px;text-transform:uppercase}
   @media(max-width:560px){.brand-name{font-size:22px}}
 
-  /* Tableau de bord vendeur */
   .seller-top{background:var(--white);align-items:center}
   .seller-title{font-family:Manrope,Inter,sans-serif;font-size:20px;line-height:1.05;text-transform:uppercase;max-width:170px}
   .seller-top-actions{display:flex;gap:7px;flex-wrap:wrap;flex:1;justify-content:flex-end}
@@ -399,7 +378,6 @@
   .dashboard-nav button:hover{border-color:var(--blue);color:var(--blue)}
   .dashboard-nav button:first-child:hover{color:#fff}
 
-  /* Panneau contact et paiement */
   .contact-payment-panel{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
   .contact-payment-panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:0 0 10px}
   .whatsapp-order-btn{width:100%;border:0;border-radius:9px;background:#22C55E;color:#fff;padding:12px 14px;font-size:12px;font-weight:800;text-align:center}
@@ -417,7 +395,6 @@
   .cart-heading>span{display:block;font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.8px}
   .cart-heading h2{font-size:22px;margin:4px 0 0}
   @media(max-width:560px){.dashboard-stats{grid-template-columns:1fr}.dashboard-stat{min-height:96px}.seller-top-actions{justify-content:flex-start}.seller-title{max-width:none}}
-  /* Cartes de paiement avec visuels intégrés */
   .payment-card{align-items:center}
   .payment-copy{flex:1;min-width:0}
   .payment-desc{display:block;font-size:10px;color:var(--muted);line-height:1.35;margin-top:3px}
@@ -449,7 +426,6 @@
   .checkout-bottom-bar strong{display:block;font-size:18px;color:var(--ink);margin-top:3px}
   .checkout-bottom-bar .primary-btn{background:var(--accent);text-transform:uppercase;padding:11px 16px}
   @media(max-width:560px){.payment-visual{width:54px;height:54px}.payment-card{gap:8px;padding:10px 8px}.direct-checkout-bar{padding:10px 14px}.direct-confirm{padding:11px 14px}}
-  /* Rythme éditorial de l'accueil */
   .banner-two{position:relative;height:clamp(280px,45vh,460px);border-radius:20px;overflow:hidden;background:#E5E7EB;margin:26px 0}
   .banner-two img{width:100%;height:100%;object-fit:cover;display:block}
   .editorial-section{margin:36px 0 12px;text-align:center}
@@ -463,7 +439,6 @@
   .editorial-arrow{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:22px;display:flex;align-items:center;justify-content:center;padding:0}
   .editorial-arrow:hover{border-color:var(--accent);color:var(--accent)}
   @media(max-width:560px){.banner-two{height:300px}.editorial-track{gap:10px}.editorial-slide{flex-basis:88%}.editorial-slide img{height:280px}}
-  /* Barre du bas compacte et fine */
   .bottom-nav-inner{max-width:640px}
   .nav-item{flex-direction:column;gap:2px;padding:6px 4px 5px;color:#17202A;font-size:9px;font-weight:700;line-height:1}
   .nav-item svg{width:19px;height:19px;stroke-width:1.6}
@@ -471,14 +446,12 @@
   .nav-item.active{color:var(--accent)}
   .nav-item.active .nav-label{font-weight:800}
   .nav-count{top:4px;left:calc(50% + 7px);min-width:15px;height:15px;font-size:9px;padding:0 3px;border-width:1.5px}
-  /* Déclencheur discret d'accès administrateur */
   .footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .footer-bottom>span{min-width:0}
   .admin-dot{width:40px;height:40px;flex:none;border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center;opacity:.28}
   .admin-dot::after{content:"";width:6px;height:6px;border-radius:50%;background:#9AA3AF;display:block}
   .admin-dot:hover,.admin-dot:focus{opacity:.8;outline:none}
   .admin-dot:hover::after,.admin-dot:focus::after{background:var(--accent)}
-  /* Bannières dynamiques et gestionnaire vendeur */
   .banner-two-content{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:22px;background:rgba(0,0,0,.28);color:#fff;text-align:left}
   .banner-two-content h3{font-size:clamp(22px,4vw,36px);margin:0 0 7px;letter-spacing:-.7px}
   .banner-two-content p{font-size:13px;line-height:1.45;margin:0 0 12px;max-width:520px}
@@ -553,7 +526,6 @@
 </head>
 <body>
 
-<!-- Écran d'introduction cinématographique -->
 <div class="intro-screen intro-hidden" id="introScreen" aria-hidden="true">
   <img class="intro-bg-image" id="introBackgroundImage" src="" alt="">
   <div class="intro-shade"></div>
@@ -566,15 +538,12 @@
   </div>
 </div>
 
-<!-- Bandeau supérieur modifiable -->
 <div class="marquee" aria-label="Bandeau défilant">
   <div class="marquee-track" id="marqueeTrack"></div>
 </div>
 
-<!-- Barre de réseaux sociaux -->
 <div class="social-bar" id="socialBar" aria-label="Réseaux sociaux"></div>
 
-<!-- En-tête -->
 <header class="site-header">
   <div class="header-inner">
     <button class="icon-btn" onclick="openMenu()" aria-label="Ouvrir le menu">
@@ -604,7 +573,6 @@
   <div class="category-bar" id="categoryBar" aria-label="Catégories"></div>
 </header>
 
-<!-- Contenu client -->
 <main class="main-content">
   <section id="view-shop">
     <div class="hero">
@@ -644,10 +612,8 @@
   <section id="view-account" class="hidden"></section>
 </main>
 
-<!-- Pied de page structuré, au-dessus de la navigation fixe -->
 <footer class="site-footer" id="siteFooter"></footer>
 
-<!-- Barre du bas : Boutique, Favoris, Panier, Compte -->
 <nav class="bottom-nav" aria-label="Navigation principale">
   <div class="bottom-nav-inner">
     <button class="nav-item active" data-nav="shop" onclick="go('shop')" aria-label="Boutique" title="Boutique">
@@ -669,7 +635,6 @@
   </div>
 </nav>
 
-<!-- Menu latéral client -->
 <div class="overlay" id="menuOverlay" onclick="if(event.target===this)closeMenu()">
   <div class="drawer">
     <div class="drawer-header">
@@ -682,7 +647,6 @@
   </div>
 </div>
 
-<!-- Fiche produit -->
 <div class="overlay" id="productOverlay" onclick="if(event.target===this)closeProduct()">
   <div class="sheet">
     <div class="sheet-header">
@@ -695,7 +659,6 @@
   </div>
 </div>
 
-<!-- Fenêtre mentions légales -->
 <div class="overlay" id="legalOverlay" onclick="if(event.target===this)closeLegal()">
   <div class="sheet">
     <div class="sheet-header">
@@ -708,7 +671,6 @@
   </div>
 </div>
 
-<!-- Commande directe sans modification du panier -->
 <div class="overlay" id="directOverlay" onclick="if(event.target===this)closeDirectOrder()">
   <div class="sheet direct-sheet">
     <div class="sheet-header">
@@ -722,7 +684,6 @@
   </div>
 </div>
 
-<!-- Connexion discrète -->
 <div class="overlay" id="pinOverlay" onclick="if(event.target===this)closePin()">
   <div class="sheet">
     <div class="sheet-body pin-box">
@@ -737,7 +698,6 @@
   </div>
 </div>
 
-<!-- Espace vendeur -->
 <div class="seller-full" id="sellerOverlay">
   <div class="seller-top">
     <div class="seller-title">Espace<br>Vendeur</div>
@@ -762,9 +722,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* ============================================================
-   BOUTIQUE AUTONOME — toutes les données sont modifiables
-   ============================================================ */
 const STORE_KEY = 'boutique_autonome_v2';
 const SUPABASE_URL = 'https://jrdoxnbfeiwstjlmqptj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_0Lk0FvRnM9HWJl05Ok_lJA_Ocutnrdf';
@@ -791,7 +748,6 @@ const ICONS = {
 };
 const icon = name => ICONS[name] || '';
 
-/* Visuels de paiement intégrés : aucun fichier externe */
 const PAYMENT_IMAGE_FALLBACK = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#F1F3F5"/><rect x="14" y="20" width="36" height="24" rx="4" fill="#D5DAE4"/><circle cx="32" cy="32" r="7" fill="#F1F3F5"/><path d="M32 27v10M28 30h8M28 34h8" stroke="#8A94A3" stroke-width="2" stroke-linecap="round"/></svg>');
 const WAVE_LOGO_DEFAULT = './wave-logo.png';
 const ORANGE_LOGO_DEFAULT = './om-logo.png';
@@ -859,11 +815,12 @@ let editingProductId = null, productDraft = null, sellerCurrentTab = 'config';
 let paymentMethod = 'delivery';
 let directProductId = null, directSize = 'Unique', directPaymentMethod = 'delivery';
 let editorialIndex = 0, editorialTimer = null;
-let swipeStart = null, suppressPhotoClick = false;
+let suppressPhotoClick = false;
 let toastTimer;
 let largeTextObserver = null;
 let introActive = false, introTimer = null, introFadeTimer = null;
 let cloudSyncTimer = null;
+let isCloudLoading = true;
 
 const clone = obj => JSON.parse(JSON.stringify(obj));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -900,14 +857,8 @@ function normalizePaymentDefaults(){
   if(p.orangeMoney === '+221 76 943 58 24') p.orangeMoney = DEFAULT_STATE.config.phones.orangeMoney;
 }
 function restoreMissingProductPhotos(){
-  const defaults = DEFAULT_STATE.products;
-  if(!state.products.length){ state.products = clone(defaults); return; }
   state.products.forEach(p => {
     if(!Array.isArray(p.images)) p.images = [];
-    if(!p.images.length){
-      const fallback = defaults.find(d => d.id === p.id) || defaults[0];
-      if(fallback) p.images = [...fallback.images];
-    }
   });
 }
 function applyIncomingState(incoming){
@@ -929,17 +880,22 @@ function applyIncomingState(incoming){
   state.search = '';
 }
 function load(){
-  let raw = null;
-  try{ raw = localStorage.getItem(STORE_KEY) || localStorage.getItem('boutique_autonome_v1'); }catch(e){}
-  let parsed = null;
-  if(raw){ try{ parsed = JSON.parse(raw); }catch(e){} }
   state = clone(DEFAULT_STATE);
-  if(parsed && typeof parsed === 'object') applyIncomingState(parsed);
-  else {
-    normalizePaymentDefaults();
-    restoreMissingProductPhotos();
-    state.search = '';
-  }
+  normalizePaymentDefaults();
+  restoreMissingProductPhotos();
+  state.search = '';
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && typeof parsed === 'object'){
+        if(parsed.customer) state.customer = mergeDefaults(clone(DEFAULT_STATE.customer), parsed.customer);
+        if(Array.isArray(parsed.favorites)) state.favorites = parsed.favorites;
+        if(Array.isArray(parsed.cart)) state.cart = parsed.cart;
+        if(Array.isArray(parsed.orders)) state.orders = parsed.orders;
+      }
+    }
+  }catch(e){}
 }
 function buildCloudPayload(){
   return {
@@ -950,28 +906,16 @@ function buildCloudPayload(){
 }
 function writeLocalCache(){
   try{
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
-  }catch(e){
-    try{
-      localStorage.setItem(STORE_KEY, JSON.stringify({
-        config: {
-          ...state.config,
-          logoImage: '',
-          heroImage: state.config.heroImage && state.config.heroImage.startsWith('data:') ? '' : state.config.heroImage,
-          bannerTwoImage: state.config.bannerTwoImage && state.config.bannerTwoImage.startsWith('data:') ? '' : state.config.bannerTwoImage
-        },
-        categories: state.categories,
-        products: state.products.map(p => ({
-          ...p,
-          images: (p.images || []).filter(img => img && !img.startsWith('data:'))
-        })),
-        favorites: state.favorites,
-        cart: state.cart,
-        customer: state.customer,
-        orders: state.orders
-      }));
-    }catch(e2){}
-  }
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      config: state.config,
+      categories: state.categories,
+      products: state.products,
+      favorites: state.favorites,
+      cart: state.cart,
+      customer: state.customer,
+      orders: state.orders
+    }));
+  }catch(e){}
 }
 async function syncToSupabase(showFeedback = false){
   if(!supabaseClient) return;
@@ -985,6 +929,7 @@ async function syncToSupabase(showFeedback = false){
       if(showFeedback) toast('Enregistré en local — vérifiez la synchro Supabase');
       return;
     }
+    writeLocalCache();
     if(showFeedback) toast('Modifications synchronisées en ligne');
   }catch(err){
     console.error('Supabase network error:', err);
@@ -996,7 +941,9 @@ function scheduleCloudSync(showFeedback = false){
   cloudSyncTimer = setTimeout(() => syncToSupabase(showFeedback), 250);
 }
 async function loadFromSupabase(){
-  if(!supabaseClient) return;
+  if(!supabaseClient){ isCloudLoading = false; renderProducts(); return; }
+  isCloudLoading = true;
+  renderProducts();
   try{
     const { data, error } = await supabaseClient
       .from(SUPABASE_TABLE)
@@ -1005,19 +952,23 @@ async function loadFromSupabase(){
       .maybeSingle();
     if(error){
       console.error('Supabase load error:', error);
+      isCloudLoading = false;
+      renderProducts();
       return;
     }
     if(data && data.data && typeof data.data === 'object'){
       applyIncomingState(data.data);
       applyAccentColor(state.config.accentColor || '');
       writeLocalCache();
-      renderClient();
-      if(document.getElementById('sellerOverlay')?.classList.contains('open')) renderSeller();
     } else {
       await syncToSupabase(false);
     }
   }catch(err){
     console.error('Supabase fetch error:', err);
+  } finally {
+    isCloudLoading = false;
+    renderClient();
+    if(document.getElementById('sellerOverlay')?.classList.contains('open')) renderSeller();
   }
 }
 function persist(syncCloud = false){
@@ -1077,7 +1028,6 @@ function configInput(path, value){
   document.title = (state.config.shopName || 'Boutique') + ' — Boutique';
 }
 
-/* ================== RENDU CLIENT ================== */
 function introShadowCss(c, asFilter){
   if(c.introShadow === 'none') return 'none';
   const rgb = hexToRgb(c.introShadowColor || '#17202A') || {r:23,g:32,b:42};
@@ -1463,10 +1413,13 @@ function bindProductSwipes(){
 }
 function renderProducts(){
   const list = filteredProducts(), first = list.slice(0,4), rest = list.slice(4);
-  document.getElementById('productCount').textContent = `${list.length} article${list.length > 1 ? 's' : ''}`;
+  document.getElementById('productCount').textContent = isCloudLoading ? 'Chargement…' : `${list.length} article${list.length > 1 ? 's' : ''}`;
   document.getElementById('productsHeading').textContent = activeCat === 'all' ? 'Nos articles' : (state.categories.find(c => c.id === activeCat)?.name || 'Articles');
-  document.getElementById('productGrid').innerHTML = first.length ? first.map(productCard).join('') : `
-    <div class="empty-state"><div class="empty-icon">🔍</div><h3>Aucun article trouvé</h3><p>Essayez un autre filtre ou une autre recherche.</p></div>`;
+  document.getElementById('productGrid').innerHTML = first.length
+    ? first.map(productCard).join('')
+    : (isCloudLoading
+      ? `<div class="empty-state"><h3>Chargement du catalogue…</h3><p>Synchronisation en cours avec la boutique.</p></div>`
+      : `<div class="empty-state"><div class="empty-icon">🔍</div><h3>Aucun article trouvé</h3><p>Essayez un autre filtre ou une autre recherche.</p></div>`);
   const hasMiddleBanners = (state.config.pageBanners || []).some(b => b.position === 'afterSecond');
   document.getElementById('editorialBreak').classList.toggle('hidden',rest.length === 0 && !hasMiddleBanners);
   document.getElementById('moreSectionHead').classList.toggle('hidden',rest.length === 0);
@@ -1510,15 +1463,6 @@ function cartTotal(){ return state.cart.reduce((s,i) => { const p = state.produc
 function paymentNumber(method){
   const p = state.config.phones;
   return method === 'Wave' ? p.wave : method === 'Orange Money' ? p.orangeMoney : p.whatsapp;
-}
-function payButton(method, action){
-  const map = {
-    'Wave':{cls:'wave',icon:'wave',label:'Payer par Wave'},
-    'Orange Money':{cls:'om',icon:'orange',label:'Payer par Orange Money'},
-    'WhatsApp':{cls:'wa',icon:'whatsapp',label:'Commander via WhatsApp'}
-  };
-  const m = map[method];
-  return `<button class="pay-btn ${m.cls}" onclick="${action}('${method}')"><span class="pay-icon">${icon(m.icon)}</span><span><span class="pay-name">${m.label}</span><span class="pay-num">${esc(paymentNumber(method))}</span></span></button>`;
 }
 function orderText(method){
   const c = state.config, cu = state.customer;
@@ -1630,7 +1574,6 @@ function selectPaymentContext(context, method){
   if(context === 'direct'){ directPaymentMethod = method; renderDirectOrder(); }
   else { paymentMethod = method; renderCart(); }
 }
-function selectPayment(method){ selectPaymentContext('cart',method); }
 function copyOrangeFromCard(event){
   event.preventDefault(); event.stopPropagation();
   copyPhone(paymentNumber('Orange Money'),'Orange Money');
@@ -1683,8 +1626,7 @@ function renderAccount(){
         <a class="secondary-btn" href="${esc(safeUrl(c.snapchat))}" target="_blank" rel="noopener">Snapchat</a>
         <button class="secondary-btn" onclick="copyPhone('${esc(c.phones.banner)}','Numéros boutique')">${esc(c.phones.banner)}</button>
       </div>
-    </div>
-`;
+    </div>`;
 }
 function setCustomer(k, v){ state.customer[k] = v; persist(false); }
 function go(view){
@@ -1699,7 +1641,6 @@ function heroAction(){
   setTimeout(() => document.getElementById('productsSection').scrollIntoView({behavior:'smooth',block:'start'}), 80);
 }
 
-/* ================== COMMANDE DIRECTE ================== */
 function currentDirectProduct(){ return state.products.find(p => p.id === directProductId); }
 function directAmount(){ const p = currentDirectProduct(); return p ? (Number(p.price) || 0) : 0; }
 function startDirectOrder(id){
@@ -1748,7 +1689,6 @@ function confirmDirectOrder(){
   closeDirectOrder();
 }
 
-/* ================== FICHE PRODUIT ================== */
 function openProduct(id, keepSize = false){
   const p = state.products.find(x => x.id === id); if(!p) return;
   if(!keepSize || modalProductId !== id) modalSize = (p.sizes && p.sizes.length) ? p.sizes[0] : 'Unique';
@@ -1834,21 +1774,7 @@ function selectModalSize(size, btn){
   btn.classList.add('active');
 }
 function closeProduct(){ document.getElementById('productOverlay').classList.remove('open'); }
-function directBuy(method){
-  const p = state.products.find(x => x.id === modalProductId); if(!p) return;
-  if(method === 'Wave'){
-    copyWaveMessage();
-    window.open(getWaveLink(),'_blank');
-    return;
-  }
-  const c = state.config, number = paymentNumber(method);
-  const msg = `Bonjour ${c.shopName}, je souhaite ${method === 'WhatsApp' ? 'commander' : 'payer via ' + method} :\n• ${p.name} | Taille : ${modalSize} | ${fmt(p.price)}`;
-  if(method === 'Orange Money') copyPhone(number, method);
-  const destination = method === 'Orange Money' ? paymentDestination(method,number,msg) : waLink(number,msg);
-  window.open(destination, '_blank');
-}
 
-/* ================== MENU CLIENT ================== */
 function openMenu(){
   document.getElementById('menuBrand').textContent = state.config.shopName;
   const c = state.config;
@@ -1871,7 +1797,6 @@ function openMenu(){
 }
 function closeMenu(){ document.getElementById('menuOverlay').classList.remove('open'); }
 
-/* ================== CODE VENDEUR ================== */
 function openPin(){
   document.getElementById('adminLogin').value = '';
   document.getElementById('adminPassword').value = '';
@@ -1880,14 +1805,16 @@ function openPin(){
   setTimeout(() => document.getElementById('adminLogin').focus(), 100);
 }
 function closePin(){ document.getElementById('pinOverlay').classList.remove('open'); }
-function checkPin(){
+async function checkPin(){
   const username = document.getElementById('adminLogin').value.trim();
   const password = document.getElementById('adminPassword').value;
   const validUsername = String(state.config.adminUsername || 'admin');
   const validPassword = String(state.config.adminPassword || 'admin1234');
   if(username === validUsername && password === validPassword){
     try{ sessionStorage.setItem('seller_session','1'); }catch(e){}
-    closePin(); openSeller();
+    closePin();
+    await loadFromSupabase();
+    openSeller();
   } else {
     document.getElementById('pinError').classList.remove('hidden');
     document.getElementById('adminPassword').select();
@@ -2171,7 +2098,6 @@ function renderSellerConfig(box){
         ${cfgInput('cfgEditorialSlogan','Grand slogan éditorial',c.editorialSlogan,'editorialSlogan','SHOP SMART, SHOP QUALITY')}
       </div>
     </div>
-
     <div class="seller-card">
       <h3>Paiement / Apparence</h3>
       <div class="seller-grid">
@@ -2194,7 +2120,6 @@ function renderSellerConfig(box){
       <div class="field" style="margin-top:10px"><label>Texte de confidentialité</label><textarea class="input" rows="4" oninput="configInput('legal.privacyText',this.value)">${esc(c.legal.privacyText)}</textarea></div>
       <div class="help-text">Dans le copyright, {year} est remplacé par l'année courante et {shop} par le nom de la boutique.</div>
     </div>
-
   </div>`;
 }
 function setLogoType(type){ state.config.logoType = type; persist(true); renderHeader(); renderSeller(); }
@@ -2248,7 +2173,6 @@ async function uploadEditorialImage(input, index){
   persist(true); renderEditorial(); renderSeller(); toast(`Image carrousel ${index+1} mise à jour`);
 }
 
-/* ================== CATÉGORIES ================== */
 function renderSellerCats(box){
   box.innerHTML = `<div class="seller-inner">
     <div class="seller-card">
@@ -2291,7 +2215,6 @@ function deleteCat(id){
   save(true); renderSeller(); toast('Catégorie supprimée');
 }
 
-/* ================== ARTICLES ================== */
 function renderSellerProducts(box){
   if(editingProductId !== null){ renderProductEditor(box); return; }
   box.innerHTML = `<div class="seller-inner">
@@ -2392,7 +2315,6 @@ function saveProduct(){
   save(true); renderSeller(); toast('Article enregistré et synchronisé');
 }
 
-/* ================== DONNÉES / BACKUP ================== */
 function renderSellerData(box){
   const size = (JSON.stringify(state).length / 1024).toFixed(1);
   box.innerHTML = `<div class="seller-inner">
@@ -2491,7 +2413,6 @@ window.addEventListener('hashchange',handleAdminRoute);
 
 load();
 applyAccentColor(state.config.accentColor || '');
-persist(false);
 renderClient();
 showIntro();
 initLargeTextReveals();

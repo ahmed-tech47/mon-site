@@ -4,9 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#E11D2E">
+<meta name="description" content="AHMED STORE — boutique en ligne. Chaussures, vêtements, accessoires et cadeaux, livraison partout au Sénégal. Paiement Wave, Orange Money ou à la livraison.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AHMED STORE">
+<meta property="og:title" content="AHMED STORE — Boutique">
+<meta property="og:description" content="Chaussures, vêtements, accessoires et cadeaux. Livraison partout au Sénégal. Paiement Wave, Orange Money ou à la livraison.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AHMED STORE — Boutique">
+<meta name="twitter:description" content="Chaussures, vêtements, accessoires et cadeaux. Livraison partout au Sénégal.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://jrdoxnbfeiwstjlmqptj.supabase.co; base-uri 'self'; form-action 'none'; frame-src 'none'">
 <title>AHMED STORE — Boutique</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F4E79'/%3E%3Ctext x='32' y='42' font-family='Arial' font-size='28' font-weight='bold' fill='%23fff' text-anchor='middle'%3EAS%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://images.pexels.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
@@ -238,6 +249,19 @@
   .notice{background:var(--blue-soft);border:1px solid #D4E2EE;color:#1F4E79;border-radius:8px;padding:11px;font-size:11px;line-height:1.55;margin-top:12px}
   .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%) translateY(12px);background:#17202A;color:#fff;padding:11px 16px;border-radius:8px;font-size:12px;font-weight:700;z-index:120;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .notice-warning{background:#FFF7ED;border:1px solid #FED7AA;color:#9A3412;border-radius:8px;padding:11px;font-size:11px;line-height:1.55;margin-bottom:12px}
+  .sync-bar{position:fixed;left:0;right:0;bottom:128px;z-index:200;display:flex;align-items:center;gap:10px;justify-content:center;background:#1F4E79;color:#fff;font-size:12px;font-weight:700;padding:9px 14px;box-shadow:0 -2px 12px rgba(0,0,0,.18)}
+  .sync-bar.sync-error{background:#B91C1C}
+  .sync-spinner{width:12px;height:12px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:syncSpin .8s linear infinite;flex:none}
+  @keyframes syncSpin{to{transform:rotate(360deg)}}
+  .sync-retry{background:#fff;color:#B91C1C;border:0;border-radius:6px;font-size:11px;font-weight:800;padding:5px 10px;cursor:pointer}
+  .version-bar{position:fixed;top:0;left:0;right:0;z-index:210;display:flex;align-items:center;gap:10px;justify-content:center;background:#17202A;color:#fff;font-size:12px;font-weight:700;padding:9px 14px}
+  .version-bar button{background:#fff;color:#17202A;border:0;border-radius:6px;font-size:11px;font-weight:800;padding:5px 10px;cursor:pointer}
+  .boot-loader{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fff;color:#17202A;transition:opacity .18s ease,visibility .18s ease}
+  .boot-loader.boot-done{opacity:0;visibility:hidden;pointer-events:none}
+  .boot-brand{font-family:Manrope,Inter,system-ui,sans-serif;font-size:20px;font-weight:800;letter-spacing:.08em}
+  .boot-spinner{width:28px;height:28px;border:3px solid #E5E7EB;border-top-color:#1F4E79;border-radius:50%;animation:syncSpin .65s linear infinite}
+  .boot-text{font-size:12px;font-weight:600;color:#6B7280}
 
   :root{
     --blue:#0099FF;
@@ -525,6 +549,11 @@
 </style>
 </head>
 <body>
+<div class="boot-loader" id="bootLoader" role="status" aria-live="polite" aria-label="Chargement du catalogue">
+  <div class="boot-brand">AHMED STORE</div>
+  <div class="boot-spinner" aria-hidden="true"></div>
+  <div class="boot-text">Chargement du catalogue…</div>
+</div>
 
 <div class="intro-screen intro-hidden" id="introScreen" aria-hidden="true">
   <img class="intro-bg-image" id="introBackgroundImage" src="" alt="">
@@ -635,7 +664,7 @@
   </div>
 </nav>
 
-<div class="overlay" id="menuOverlay" onclick="if(event.target===this)closeMenu()">
+<div class="overlay" id="menuOverlay" role="dialog" aria-modal="true" aria-label="Menu" onclick="if(event.target===this)closeMenu()">
   <div class="drawer">
     <div class="drawer-header">
       <div><div class="drawer-brand" id="menuBrand">AHMED STORE</div><div class="drawer-sub">Boutique en ligne</div></div>
@@ -647,7 +676,7 @@
   </div>
 </div>
 
-<div class="overlay" id="productOverlay" onclick="if(event.target===this)closeProduct()">
+<div class="overlay" id="productOverlay" role="dialog" aria-modal="true" aria-label="Article" onclick="if(event.target===this)closeProduct()">
   <div class="sheet">
     <div class="sheet-header">
       <span class="sheet-title" id="productModalCat">Article</span>
@@ -659,7 +688,7 @@
   </div>
 </div>
 
-<div class="overlay" id="legalOverlay" onclick="if(event.target===this)closeLegal()">
+<div class="overlay" id="legalOverlay" role="dialog" aria-modal="true" aria-label="Informations légales" onclick="if(event.target===this)closeLegal()">
   <div class="sheet">
     <div class="sheet-header">
       <span class="sheet-title" id="legalTitle">Informations</span>
@@ -671,7 +700,7 @@
   </div>
 </div>
 
-<div class="overlay" id="directOverlay" onclick="if(event.target===this)closeDirectOrder()">
+<div class="overlay" id="directOverlay" role="dialog" aria-modal="true" aria-label="Commande directe" onclick="if(event.target===this)closeDirectOrder()">
   <div class="sheet direct-sheet">
     <div class="sheet-header">
       <span class="sheet-title">Commande directe</span>
@@ -684,7 +713,7 @@
   </div>
 </div>
 
-<div class="overlay" id="pinOverlay" onclick="if(event.target===this)closePin()">
+<div class="overlay" id="pinOverlay" role="dialog" aria-modal="true" aria-label="Connexion administrateur" onclick="if(event.target===this)closePin()">
   <div class="sheet">
     <div class="sheet-body pin-box">
       <h3>Connexion administrateur</h3>
@@ -698,7 +727,7 @@
   </div>
 </div>
 
-<div class="seller-full" id="sellerOverlay">
+<div class="seller-full" id="sellerOverlay" role="dialog" aria-modal="true" aria-label="Espace vendeur">
   <div class="seller-top">
     <div class="seller-title">Espace<br>Vendeur</div>
     <div class="seller-top-actions">
@@ -718,11 +747,25 @@
 </div>
 
 <input id="importInput" type="file" accept=".json,application/json" class="hidden" onchange="importJSON(this)">
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sync-bar hidden" id="syncBar" role="status" aria-live="polite">
+  <span class="sync-spinner" aria-hidden="true"></span>
+  <span id="syncText">Synchronisation…</span>
+  <button class="sync-retry hidden" id="syncRetry" type="button" onclick="retrySync()">Réessayer</button>
+</div>
+<div class="version-bar hidden" id="versionBar" role="alert">
+  <span>Une nouvelle version du site est disponible.</span>
+  <button type="button" onclick="location.reload()">Actualiser</button>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const STORE_KEY = 'boutique_autonome_v2';
+const STORE_KEY = 'boutique_autonome_v3';
+const STATE_VERSION = 3;
+const APP_VERSION_KEY = 'boutique_app_version';
+const LAST_UPDATE_KEY = 'boutique_last_cloud_update';
+const CREDENTIALS_KEY = 'boutique_admin_credentials';
+const SYNC_TIMEOUT_MS = 8000;
 const SUPABASE_URL = 'https://jrdoxnbfeiwstjlmqptj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_0Lk0FvRnM9HWJl05Ok_lJA_Ocutnrdf';
 const SUPABASE_TABLE = 'store-data';
@@ -730,6 +773,10 @@ const SUPABASE_ROW_ID = 'main';
 const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
+const DEFAULT_CREDENTIALS = { adminUsername: 'admin', adminPassword: 'admin1234' };
+const isDefaultCredentials = () =>
+  state.config.adminUsername === DEFAULT_CREDENTIALS.adminUsername &&
+  state.config.adminPassword === DEFAULT_CREDENTIALS.adminPassword;
 const PEX = (id, w = 940, h = 650) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=${h}&w=${w}`;
 const INTRO_BG_DEFAULT = PEX(41042450,1600,1000);
 const INTRO_TEXT_DEFAULT = PEX(18554805,1200,800);
@@ -821,6 +868,9 @@ let largeTextObserver = null;
 let introActive = false, introTimer = null, introFadeTimer = null;
 let cloudSyncTimer = null;
 let isCloudLoading = true;
+let lastCacheError = false;
+let trappedContainer = null;
+let lastFocusedElement = null;
 
 const clone = obj => JSON.parse(JSON.stringify(obj));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -865,8 +915,13 @@ function applyIncomingState(incoming){
   if(!incoming || typeof incoming !== 'object') return;
   const localFavs = Array.isArray(state?.favorites) ? [...state.favorites] : [];
   const localCart = Array.isArray(state?.cart) ? [...state.cart] : [];
+  const localOrders = Array.isArray(state?.orders) ? [...state.orders] : [];
   const localCustomer = state?.customer ? clone(state.customer) : clone(DEFAULT_STATE.customer);
-  state = mergeDefaults(clone(DEFAULT_STATE), incoming);
+  const incomingConfig = incoming.config && typeof incoming.config === 'object' ? { ...incoming.config } : {};
+  delete incomingConfig.adminUsername;
+  delete incomingConfig.adminPassword;
+  const safeIncoming = { ...incoming, config: incomingConfig };
+  state = mergeDefaults(clone(DEFAULT_STATE), safeIncoming);
   state.config = mergeDefaults(clone(DEFAULT_STATE.config), state.config || {});
   state.config.phones = mergeDefaults(clone(DEFAULT_STATE.config.phones), state.config.phones || {});
   state.config.social = mergeDefaults(clone(DEFAULT_STATE.config.social), state.config.social || {});
@@ -876,6 +931,14 @@ function applyIncomingState(incoming){
   ['products','categories','favorites','cart','orders'].forEach(k => { if(!Array.isArray(state[k])) state[k] = []; });
   if(localFavs.length && !state.favorites.length) state.favorites = localFavs;
   if(localCart.length && !state.cart.length) state.cart = localCart;
+  if(Array.isArray(safeIncoming.orders)){
+    const merged = [...safeIncoming.orders];
+    localOrders.forEach(o => { if(o && o.id && !merged.some(m => m && m.id === o.id)) merged.push(o); });
+    state.orders = merged;
+  } else if(localOrders.length){
+    state.orders = localOrders;
+  }
+  loadCredentials();
   restoreMissingProductPhotos();
   state.search = '';
 }
@@ -884,6 +947,7 @@ function load(){
   normalizePaymentDefaults();
   restoreMissingProductPhotos();
   state.search = '';
+  loadCredentials();
   try{
     const raw = localStorage.getItem(STORE_KEY);
     if(raw){
@@ -898,10 +962,14 @@ function load(){
   }catch(e){}
 }
 function buildCloudPayload(){
+  const { adminUsername, adminPassword, ...config } = state.config || {};
   return {
-    config: state.config,
+    version: STATE_VERSION,
+    updatedAt: new Date().toISOString(),
+    config,
     categories: state.categories,
-    products: state.products
+    products: state.products,
+    orders: state.orders
   };
 }
 function writeLocalCache(){
@@ -915,24 +983,81 @@ function writeLocalCache(){
       customer: state.customer,
       orders: state.orders
     }));
+    lastCacheError = false;
+  }catch(e){
+    if(!lastCacheError){
+      lastCacheError = true;
+      showSync('Stockage local plein : images trop lourdes. Libérez de l’espace ou réduisez la taille des images.', true);
+    }
+  }
+}
+function withTimeout(promise, ms = SYNC_TIMEOUT_MS){
+  let timer;
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), ms); });
+  promise.catch(() => {});
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+function safeGet(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
+function showSync(message, isError = false){
+  const bar = document.getElementById('syncBar');
+  const txt = document.getElementById('syncText');
+  if(!bar) return;
+  bar.classList.remove('hidden');
+  bar.classList.toggle('sync-error', isError);
+  if(txt) txt.textContent = message;
+  const retry = document.getElementById('syncRetry');
+  if(retry) retry.classList.toggle('hidden', !isError);
+}
+function hideSync(){ document.getElementById('syncBar')?.classList.add('hidden'); }
+function hideBootLoader(){
+  const el = document.getElementById('bootLoader');
+  if(!el || el.classList.contains('boot-done')) return;
+  el.classList.add('boot-done');
+  setTimeout(() => el.remove(), 220);
+}
+function retrySync(){ hideSync(); loadFromSupabase(); }
+function loadCredentials(){
+  try{
+    const raw = localStorage.getItem(CREDENTIALS_KEY);
+    if(!raw) return;
+    const c = JSON.parse(raw);
+    if(c && typeof c === 'object'){
+      if(c.adminUsername) state.config.adminUsername = String(c.adminUsername);
+      if(c.adminPassword) state.config.adminPassword = String(c.adminPassword);
+    }
+  }catch(e){}
+}
+function saveCredentials(){
+  try{
+    localStorage.setItem(CREDENTIALS_KEY, JSON.stringify({
+      adminUsername: state.config.adminUsername || DEFAULT_CREDENTIALS.adminUsername,
+      adminPassword: state.config.adminPassword || DEFAULT_CREDENTIALS.adminPassword
+    }));
   }catch(e){}
 }
 async function syncToSupabase(showFeedback = false){
-  if(!supabaseClient) return;
+  if(!supabaseClient){
+    if(showFeedback) toast('Supabase indisponible — modifications conservées localement');
+    return;
+  }
   try{
     const payload = buildCloudPayload();
-    const { error } = await supabaseClient
-      .from(SUPABASE_TABLE)
-      .upsert({ id: SUPABASE_ROW_ID, data: payload }, { onConflict: 'id' });
+    const { error } = await withTimeout(
+      supabaseClient.from(SUPABASE_TABLE).upsert({ id: SUPABASE_ROW_ID, data: payload }, { onConflict: 'id' })
+    );
     if(error){
       console.error('Supabase sync error:', error);
+      showSync('Synchronisation impossible — vos modifications restent enregistrées localement.', true);
       if(showFeedback) toast('Enregistré en local — vérifiez la synchro Supabase');
       return;
     }
+    try{ localStorage.setItem(LAST_UPDATE_KEY, payload.updatedAt); }catch(e){}
     writeLocalCache();
+    hideSync();
     if(showFeedback) toast('Modifications synchronisées en ligne');
   }catch(err){
     console.error('Supabase network error:', err);
+    showSync('Connexion impossible — vos modifications restent enregistrées localement.', true);
     if(showFeedback) toast('Enregistré en local (hors ligne)');
   }
 }
@@ -941,33 +1066,42 @@ function scheduleCloudSync(showFeedback = false){
   cloudSyncTimer = setTimeout(() => syncToSupabase(showFeedback), 250);
 }
 async function loadFromSupabase(){
-  if(!supabaseClient){ isCloudLoading = false; renderProducts(); return; }
+  if(!supabaseClient || navigator.onLine === false){ isCloudLoading = false; hideSync(); hideBootLoader(); renderProducts(); return; }
   isCloudLoading = true;
   renderProducts();
+  showSync('Synchronisation du catalogue…');
   try{
-    const { data, error } = await supabaseClient
-      .from(SUPABASE_TABLE)
-      .select('data')
-      .eq('id', SUPABASE_ROW_ID)
-      .maybeSingle();
+    const { data, error } = await withTimeout(
+      supabaseClient.from(SUPABASE_TABLE).select('data').eq('id', SUPABASE_ROW_ID).maybeSingle()
+    );
     if(error){
       console.error('Supabase load error:', error);
       isCloudLoading = false;
+      showSync('Synchronisation impossible — affichage de la dernière version enregistrée.', true);
       renderProducts();
       return;
     }
     if(data && data.data && typeof data.data === 'object'){
+      const remoteUpdate = data.data.updatedAt ? String(data.data.updatedAt) : '';
+      const lastUpdate = safeGet(LAST_UPDATE_KEY);
       applyIncomingState(data.data);
       applyAccentColor(state.config.accentColor || '');
       writeLocalCache();
+      if(remoteUpdate){
+        try{ localStorage.setItem(LAST_UPDATE_KEY, remoteUpdate); }catch(e){}
+        if(lastUpdate && lastUpdate !== remoteUpdate) toast('Catalogue mis à jour');
+      }
+      hideSync();
     } else {
       await syncToSupabase(false);
     }
   }catch(err){
     console.error('Supabase fetch error:', err);
+    showSync('Connexion trop lente — affichage de la dernière version enregistrée.', true);
   } finally {
     isCloudLoading = false;
     renderClient();
+    hideBootLoader();
     if(document.getElementById('sellerOverlay')?.classList.contains('open')) renderSeller();
   }
 }
@@ -983,6 +1117,40 @@ function toast(msg){
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+const FOCUSABLE_SELECTOR = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+function trapFocus(container){
+  if(!container) return;
+  lastFocusedElement = document.activeElement;
+  const nodes = [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(el => el.offsetParent !== null);
+  if(nodes.length) nodes[0].focus();
+  container.addEventListener('keydown', onFocusTrapKey);
+}
+function onFocusTrapKey(e){
+  if(e.key !== 'Tab') return;
+  const container = e.currentTarget;
+  const nodes = [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(el => el.offsetParent !== null);
+  if(!nodes.length) return;
+  const first = nodes[0], last = nodes[nodes.length - 1];
+  if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+}
+function releaseFocusTrap(container){
+  if(container) container.removeEventListener('keydown', onFocusTrapKey);
+  if(lastFocusedElement && typeof lastFocusedElement.focus === 'function'){ try{ lastFocusedElement.focus(); }catch(e){} }
+  lastFocusedElement = null;
+}
+function initOverlayFocusTrap(){
+  if(!('MutationObserver' in window)) return;
+  const observer = new MutationObserver(() => {
+    const open = document.querySelector('.overlay.open, #sellerOverlay.open');
+    if(open){
+      if(trappedContainer !== open){ releaseFocusTrap(trappedContainer); trappedContainer = open; trapFocus(open); }
+    } else if(trappedContainer){
+      releaseFocusTrap(trappedContainer); trappedContainer = null;
+    }
+  });
+  document.querySelectorAll('.overlay, #sellerOverlay').forEach(el => observer.observe(el, { attributes:true, attributeFilter:['class'] }));
 }
 function setPath(obj, path, value){
   const parts = path.split('.'); let cur = obj;
@@ -1553,8 +1721,8 @@ function copyText(text, label){
   }
 }
 function copyPhone(num, label){ copyText(num, label); }
-function getWaveMessage(){ return state.config.phones.waveMessage || 'Veuillez payer AHMED STORE🛍️ avec Wave en cliquant sur ce lien https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/'; }
-function getWaveLink(){ return state.config.phones.waveLink || 'https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/'; }
+function getWaveMessage(){ return state.config.phones.waveMessage || DEFAULT_STATE.config.phones.waveMessage; }
+function getWaveLink(){ return state.config.phones.waveLink || DEFAULT_STATE.config.phones.waveLink; }
 function copyWaveMessage(){ copyText(getWaveMessage(),'Message Wave'); }
 function copyWaveLink(){ copyText(getWaveLink(),'Lien Wave'); }
 function paymentCard(id, label, iconName, number, amount, context = 'cart'){
@@ -1815,6 +1983,7 @@ async function checkPin(){
     closePin();
     await loadFromSupabase();
     openSeller();
+    if(isDefaultCredentials()) setTimeout(() => toast('Sécurité : changez le mot de passe par défaut (onglet Sécurité).'), 500);
   } else {
     document.getElementById('pinError').classList.remove('hidden');
     document.getElementById('adminPassword').select();
@@ -1826,15 +1995,18 @@ function saveAdminCredentials(){
   if(!usernameInput || !passwordInput) return;
   const username = usernameInput.value.trim(), password = passwordInput.value;
   if(!username || !password) return toast('Identifiant et mot de passe obligatoires');
+  if(password.length < 6) return toast('Mot de passe trop court (6 caractères minimum)');
   state.config.adminUsername = username;
   state.config.adminPassword = password;
-  persist(true); toast('Identifiants administrateur enregistrés');
+  saveCredentials();
+  persist(true); toast('Identifiants administrateur enregistrés (gardés sur cet appareil)');
 }
 function openSeller(){
   let connected = false;
   try{ connected = sessionStorage.getItem('seller_session') === '1'; }catch(e){}
   if(!connected){ openPin(); return; }
   sellerCurrentTab = 'dashboard'; renderSeller(); document.getElementById('sellerOverlay').classList.add('open');
+  if(isDefaultCredentials()) setTimeout(() => toast('Sécurité : changez le mot de passe par défaut (onglet Sécurité).'), 500);
 }
 function closeSeller(){ document.getElementById('sellerOverlay').classList.remove('open'); renderClient(); }
 function logoutSeller(){
@@ -2130,8 +2302,11 @@ async function uploadLogo(input){
 }
 function removeLogo(){ state.config.logoImage = ''; state.config.logoType = 'text'; persist(true); renderHeader(); renderSeller(); }
 function syncPhones(){
-  const n = state.config.phones.banner.split('/')[0].trim();
-  state.config.phones.whatsapp = n; state.config.phones.wave = n; state.config.phones.orangeMoney = n;
+  const n = String(state.config.phones.banner || '').split('/')[0].trim();
+  if(!n) return toast('Indiquez d’abord le numéro du bandeau');
+  state.config.phones.whatsapp = n;
+  state.config.phones.wave = n;
+  if(!state.config.phones.orangeMoney) state.config.phones.orangeMoney = n;
   persist(true); renderSeller(); renderClient(); toast('Numéros synchronisés');
 }
 function rebuildMarquee(){
@@ -2317,15 +2492,17 @@ function saveProduct(){
 
 function renderSellerData(box){
   const size = (JSON.stringify(state).length / 1024).toFixed(1);
+  const defaultCreds = isDefaultCredentials();
   box.innerHTML = `<div class="seller-inner">
     <div class="seller-card">
       <h3>Sécurité</h3>
+      ${defaultCreds ? `<div class="notice notice-warning"><b>Identifiants par défaut actifs.</b> Changez immédiatement l’identifiant et le mot de passe : n’importe qui connaissant « admin / admin1234 » peut ouvrir l’espace vendeur.</div>` : ''}
       <div class="seller-grid">
         <div class="field"><label>Identifiant admin</label><input id="adminUsernameInput" class="input" value="${esc(state.config.adminUsername || 'admin')}" autocomplete="username"></div>
         <div class="field"><label>Mot de passe admin</label><input id="adminPasswordInput" type="password" class="input" value="${esc(state.config.adminPassword || 'admin1234')}" autocomplete="new-password"></div>
       </div>
       <button class="primary-btn" style="margin-top:10px" onclick="saveAdminCredentials()">Enregistrer les identifiants</button>
-      <div class="help-text">Accès discret : index.html#admin ou Ctrl+Shift+A. Les identifiants sont synchronisés avec Supabase.</div>
+      <div class="help-text">Accès discret : index.html#admin ou Ctrl+Shift+A. Les identifiants sont conservés <b>sur cet appareil</b> (jamais envoyés à Supabase). L’espace vendeur repose sur une vérification locale : pour une protection réelle, configurez des politiques RLS Supabase et une authentification côté serveur.</div>
     </div>
     <div class="stats-grid">
       ${[['Articles',state.products.length],['Catégories',state.categories.length],['Favoris',state.favorites.length],['Commandes',state.orders.length]].map(([l,v]) => `<div class="stat"><strong>${v}</strong><span>${l}</span></div>`).join('')}
@@ -2344,7 +2521,8 @@ function renderSellerData(box){
   </div>`;
 }
 function exportJSON(){
-  const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const { adminUsername, adminPassword, ...config } = state.config || {};
+  const blob = new Blob([JSON.stringify({ ...state, config },null,2)],{type:'application/json'});
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = (state.config.shopName || 'boutique').replace(/[^a-z0-9]+/gi,'_') + '_backup_' + new Date().toISOString().slice(0,10) + '.json';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000);
@@ -2357,6 +2535,7 @@ function importJSON(input){
     try{
       const parsed = JSON.parse(reader.result);
       if(!parsed || typeof parsed !== 'object') throw new Error();
+      if(parsed.config && typeof parsed.config === 'object'){ delete parsed.config.adminUsername; delete parsed.config.adminPassword; }
       applyIncomingState(parsed);
       applyAccentColor(state.config.accentColor || '');
       activeCat = 'all'; editingProductId = null; productDraft = null;
@@ -2370,6 +2549,7 @@ function resetDemo(){
   if(!confirm('Réinitialiser toutes les données avec la démo AHMED STORE ?')) return;
   state = clone(DEFAULT_STATE); activeCat = 'all'; editingProductId = null; productDraft = null;
   applyAccentColor('');
+  saveCredentials();
   save(true); renderSeller(); toast('Démo réinitialisée');
 }
 async function compressImage(file, maxSide = 1000, quality = .8){
@@ -2411,17 +2591,29 @@ function handleAdminRoute(){
 }
 window.addEventListener('hashchange',handleAdminRoute);
 
+function checkAppVersion(){
+  const stored = safeGet(APP_VERSION_KEY);
+  if(stored && stored !== String(STATE_VERSION)){
+    document.getElementById('versionBar')?.classList.remove('hidden');
+  }
+  try{ localStorage.setItem(APP_VERSION_KEY, String(STATE_VERSION)); }catch(e){}
+}
+
 load();
 applyAccentColor(state.config.accentColor || '');
 renderClient();
 showIntro();
 initLargeTextReveals();
+initOverlayFocusTrap();
+checkAppVersion();
 if('MutationObserver' in window){
   const largeTextMutationObserver = new MutationObserver(() => initLargeTextReveals());
   largeTextMutationObserver.observe(document.body,{childList:true,subtree:true});
 }
 handleAdminRoute();
+setTimeout(hideBootLoader, SYNC_TIMEOUT_MS + 500);
 loadFromSupabase();
 </script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a713a1fd4bab55aa',t:'MTc5ODQ5MzA3Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a713a1fd4bab55aa',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

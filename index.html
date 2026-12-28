@@ -765,11 +765,12 @@ const STATE_VERSION = 3;
 const APP_VERSION_KEY = 'boutique_app_version';
 const LAST_UPDATE_KEY = 'boutique_last_cloud_update';
 const CREDENTIALS_KEY = 'boutique_admin_credentials';
-const SYNC_TIMEOUT_MS = 8000;
+const SYNC_TIMEOUT_MS = 25000;
 const SUPABASE_URL = 'https://jrdoxnbfeiwstjlmqptj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_0Lk0FvRnM9HWJl05Ok_lJA_Ocutnrdf';
 const SUPABASE_TABLE = 'store-data';
 const SUPABASE_ROW_ID = 'main';
+const STORAGE_BUCKET = 'store-images';
 const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
@@ -1000,13 +1001,8 @@ function withTimeout(promise, ms = SYNC_TIMEOUT_MS){
 function safeGet(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
 function showSync(message, isError = false){
   const bar = document.getElementById('syncBar');
-  const txt = document.getElementById('syncText');
-  if(!bar) return;
-  bar.classList.remove('hidden');
-  bar.classList.toggle('sync-error', isError);
-  if(txt) txt.textContent = message;
-  const retry = document.getElementById('syncRetry');
-  if(retry) retry.classList.toggle('hidden', !isError);
+  if(bar) bar.classList.add('hidden');
+  if(isError) console.warn('Sync:', message);
 }
 function hideSync(){ document.getElementById('syncBar')?.classList.add('hidden'); }
 function hideBootLoader(){
@@ -1016,6 +1012,84 @@ function hideBootLoader(){
   setTimeout(() => el.remove(), 220);
 }
 function retrySync(){ hideSync(); loadFromSupabase(); }
+function dataUrlToBlob(dataUrl){
+  const parts = String(dataUrl).split(',');
+  const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+  const bin = atob(parts[1] || '');
+  const bytes = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+async function uploadDataUrlToStorage(dataUrl, folder = 'uploads'){
+  if(!supabaseClient || !supabaseClient.storage || !String(dataUrl || '').startsWith('data:image/')) return dataUrl;
+  try{
+    const blob = dataUrlToBlob(dataUrl);
+    const ext = (blob.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg';
+    const filePath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+    const { error } = await supabaseClient.storage
+      .from(STORAGE_BUCKET)
+      .upload(filePath, blob, { contentType: blob.type || 'image/jpeg', upsert: true, cacheControl: '31536000' });
+    if(error){ console.error('Storage upload error:', error); return dataUrl; }
+    const { data } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+    return (data && data.publicUrl) ? data.publicUrl : dataUrl;
+  }catch(e){
+    console.error('Storage upload exception:', e);
+    return dataUrl;
+  }
+}
+function isDataImage(v){ return typeof v === 'string' && v.startsWith('data:image/'); }
+function countBase64Images(){
+  let n = 0;
+  (state.products || []).forEach(p => (p.images || []).forEach(img => { if(isDataImage(img)) n++; }));
+  ['heroImage','bannerTwoImage','logoImage','introBgImage','introTextImage'].forEach(k => { if(isDataImage(state.config?.[k])) n++; });
+  (state.config?.editorialImages || []).forEach(img => { if(isDataImage(img)) n++; });
+  (state.config?.pageBanners || []).forEach(b => { if(isDataImage(b?.image)) n++; });
+  (state.config?.carousel || []).forEach(c => { if(isDataImage(c?.image)) n++; });
+  return n;
+}
+async function migrateImagesToStorage(){
+  if(!supabaseClient || !supabaseClient.storage) return toast('Supabase Storage indisponible');
+  const total = countBase64Images();
+  if(!total) return toast('Toutes les images sont déjà optimisées');
+  if(!confirm(`Migrer ${total} image(s) vers Supabase Storage (${STORAGE_BUCKET}) pour accélérer le chargement du site ?`)) return;
+  showSync(`Migration des images (0/${total})…`);
+  let done = 0, migrated = 0;
+  const step = async (val, folder) => {
+    if(!isDataImage(val)) return val;
+    const url = await uploadDataUrlToStorage(val, folder);
+    done++;
+    showSync(`Migration des images (${done}/${total})…`);
+    if(url !== val) migrated++;
+    return url;
+  };
+  for(const p of (state.products || [])){
+    if(Array.isArray(p.images)){
+      for(let i = 0; i < p.images.length; i++) p.images[i] = await step(p.images[i], 'products');
+    }
+  }
+  for(const k of ['heroImage','bannerTwoImage','logoImage','introBgImage','introTextImage']){
+    if(isDataImage(state.config?.[k])) state.config[k] = await step(state.config[k], 'config');
+  }
+  if(Array.isArray(state.config?.editorialImages)){
+    for(let i = 0; i < state.config.editorialImages.length; i++) state.config.editorialImages[i] = await step(state.config.editorialImages[i], 'editorial');
+  }
+  if(Array.isArray(state.config?.pageBanners)){
+    for(const b of state.config.pageBanners){ if(b && isDataImage(b.image)) b.image = await step(b.image, 'banners'); }
+  }
+  if(Array.isArray(state.config?.carousel)){
+    for(const c of state.config.carousel){ if(c && isDataImage(c.image)) c.image = await step(c.image, 'carousel'); }
+  }
+  if(migrated > 0){
+    await syncToSupabase(true);
+    writeLocalCache();
+    renderSeller();
+    renderClient();
+    toast(`${migrated}/${total} image(s) migrée(s) — site ultra-rapide !`);
+  } else {
+    hideSync();
+    toast('Échec de la migration — vérifiez les policies INSERT sur le bucket store-images');
+  }
+}
 function loadCredentials(){
   try{
     const raw = localStorage.getItem(CREDENTIALS_KEY);
@@ -2468,9 +2542,11 @@ function setDraftPhoto(i, val){
 }
 async function uploadProductPhoto(input, i){
   const file = input.files?.[0]; if(!file) return;
-  toast('Compression de la photo…');
+  toast('Compression & envoi de la photo…');
   const data = await compressImage(file,900,.78); if(!data) return toast('Image illisible');
-  productDraft.images[i] = data; renderSeller(); toast(`Photo ${i + 1} importée`);
+  const uploaded = await uploadDataUrlToStorage(data, 'products');
+  productDraft.images[i] = uploaded; renderSeller();
+  toast(uploaded !== data ? `Photo ${i + 1} envoyée sur le cloud` : `Photo ${i + 1} importée (local)`);
 }
 function saveProduct(){
   const d = productDraft;
@@ -2493,7 +2569,13 @@ function saveProduct(){
 function renderSellerData(box){
   const size = (JSON.stringify(state).length / 1024).toFixed(1);
   const defaultCreds = isDefaultCredentials();
+  const base64Count = countBase64Images();
   box.innerHTML = `<div class="seller-inner">
+    ${base64Count > 0 ? `<div class="seller-card">
+      <h3>Optimiser la vitesse du site</h3>
+      <p class="summary-note"><b>${base64Count} image(s)</b> sont encore stockées en base64 dans le JSON (${size} Ko). Migrez-les vers Supabase Storage (<code>${STORAGE_BUCKET}</code>) pour charger le site en <b>moins d’une seconde</b>.</p>
+      <button class="primary-btn" onclick="migrateImagesToStorage()">⚡ Migrer ${base64Count} image(s) vers le cloud</button>
+    </div>` : ''}
     <div class="seller-card">
       <h3>Sécurité</h3>
       ${defaultCreds ? `<div class="notice notice-warning"><b>Identifiants par défaut actifs.</b> Changez immédiatement l’identifiant et le mot de passe : n’importe qui connaissant « admin / admin1234 » peut ouvrir l’espace vendeur.</div>` : ''}
@@ -2614,6 +2696,6 @@ handleAdminRoute();
 setTimeout(hideBootLoader, SYNC_TIMEOUT_MS + 500);
 loadFromSupabase();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a713a1fd4bab55aa',t:'MTc5ODQ5MzA3Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a713a1fd4bab55aa',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a713df39c8456e2d',t:'MTc5ODQ5NTU4NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a713df39c8456e2d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

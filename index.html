@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://images.pexels.com">
+<link rel="preconnect" href="https://jrdoxnbfeiwstjlmqptj.supabase.co">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
@@ -869,6 +870,7 @@ let largeTextObserver = null;
 let introActive = false, introTimer = null, introFadeTimer = null;
 let cloudSyncTimer = null;
 let isCloudLoading = true;
+let hasCachedCatalogue = false;
 let lastCacheError = false;
 let trappedContainer = null;
 let lastFocusedElement = null;
@@ -954,6 +956,16 @@ function load(){
     if(raw){
       const parsed = JSON.parse(raw);
       if(parsed && typeof parsed === 'object'){
+        if(parsed.config && typeof parsed.config === 'object'){
+          const cachedConfig = { ...parsed.config };
+          delete cachedConfig.adminUsername;
+          delete cachedConfig.adminPassword;
+          state.config = mergeDefaults(clone(DEFAULT_STATE.config), cachedConfig);
+        }
+        if(Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
+        if(Array.isArray(parsed.products)) state.products = parsed.products;
+        if(parsed.config || Array.isArray(parsed.products)) hasCachedCatalogue = true;
+        loadCredentials();
         if(parsed.customer) state.customer = mergeDefaults(clone(DEFAULT_STATE.customer), parsed.customer);
         if(Array.isArray(parsed.favorites)) state.favorites = parsed.favorites;
         if(Array.isArray(parsed.cart)) state.cart = parsed.cart;
@@ -1011,6 +1023,28 @@ function hideBootLoader(){
   if(!el || el.classList.contains('boot-done')) return;
   el.classList.add('boot-done');
   setTimeout(() => el.remove(), 220);
+}
+function preloadImage(src, timeoutMs = 12000){
+  return new Promise(resolve => {
+    if(!src || String(src).startsWith('data:')) return resolve();
+    let done = false;
+    const finish = () => { if(done) return; done = true; clearTimeout(timer); resolve(); };
+    const timer = setTimeout(finish, timeoutMs);
+    const img = new Image();
+    img.onload = finish;
+    img.onerror = finish;
+    img.src = src;
+  });
+}
+async function preloadCriticalImages(){
+  const loader = document.getElementById('bootLoader');
+  if(!loader || loader.classList.contains('boot-done')) return;
+  const urls = [];
+  const add = u => { if(u && !urls.includes(u)) urls.push(u); };
+  add(state.config?.heroImage);
+  add(state.config?.bannerTwoImage);
+  if(state.config?.introEnabled) add(state.config?.introBackgroundImage);
+  await Promise.all(urls.map(u => preloadImage(u, 12000)));
 }
 function retrySync(){ hideSync(); loadFromSupabase(); }
 function dataUrlToBlob(dataUrl){
@@ -1116,6 +1150,7 @@ async function syncToSupabase(showFeedback = false){
     return;
   }
   try{
+    if(supabaseClient.storage && countBase64Images() > 0) await migrateImagesToStorageSilent();
     const payload = buildCloudPayload();
     const { error } = await withTimeout(
       supabaseClient.from(SUPABASE_TABLE).upsert({ id: SUPABASE_ROW_ID, data: payload }, { onConflict: 'id' })
@@ -1176,6 +1211,7 @@ async function loadFromSupabase(){
   } finally {
     isCloudLoading = false;
     renderClient();
+    await preloadCriticalImages();
     hideBootLoader();
     if(document.getElementById('sellerOverlay')?.classList.contains('open')) renderSeller();
   }
@@ -1430,13 +1466,14 @@ function renderHeader(){
   document.getElementById('heroButton').textContent = c.heroButton || 'Voir les articles';
   const heroImg = document.getElementById('heroImage');
   heroImg.onerror = () => { heroImg.onerror = null; heroImg.src = FALLBACK_IMG; };
-  heroImg.src = c.heroImage || FALLBACK_IMG;
+  try{ heroImg.fetchPriority = 'high'; }catch(e){}
+  heroImg.src = (isCloudLoading && !hasCachedCatalogue) ? FALLBACK_IMG : (c.heroImage || FALLBACK_IMG);
   document.getElementById('heroButton').onclick = heroAction;
 }
 function renderBannerTwo(){
   const c = state.config, img = document.getElementById('bannerTwoImage');
   img.onerror = () => { img.onerror = null; img.src = FALLBACK_IMG; };
-  img.src = c.bannerTwoImage || FALLBACK_IMG;
+  img.src = (isCloudLoading && !hasCachedCatalogue) ? FALLBACK_IMG : (c.bannerTwoImage || FALLBACK_IMG);
   const content = document.getElementById('bannerTwoContent');
   const hasContent = c.bannerTwoTitle || c.bannerTwoText || c.bannerTwoButton;
   content.classList.toggle('hidden',!hasContent);
@@ -1458,6 +1495,7 @@ function renderExtraBanners(){
   });
 }
 function getEditorialImages(){
+  if(isCloudLoading && !hasCachedCatalogue) return [FALLBACK_IMG];
   const c = state.config;
   const images = Array.isArray(c.editorialImages) ? c.editorialImages : [];
   if(!images.length) return [c.heroImage || FALLBACK_IMG];
@@ -1568,7 +1606,7 @@ function filteredProducts(){
     return catOk && qOk;
   });
 }
-function productCard(p){
+function productCard(p, eager = false){
   const imgs = (p.images || []).filter(Boolean);
   const idx = Math.min(photoIdx[p.id] || 0, Math.max(0, imgs.length - 1));
   const slides = imgs.length ? imgs : [FALLBACK_IMG];
@@ -1585,7 +1623,7 @@ function productCard(p){
   return `<article class="product-card">
     <div class="product-photo" data-product-photo="${esc(p.id)}" data-swipe-product="${esc(p.id)}" data-swipe-count="${slides.length}">
       <div class="product-photo-track" style="transform:translateX(${-idx*100}%)">
-        ${slides.map((image,i) => `<img src="${esc(image)}" alt="${esc(p.name)} - photo ${i+1}" loading="eager" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">`).join('')}
+        ${slides.map((image,i) => `<img src="${esc(image)}" alt="${esc(p.name)} - photo ${i+1}" loading="${eager && i === 0 ? 'eager' : 'lazy'}" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'">`).join('')}
       </div>
       ${p.badge ? `<span class="product-badge">${esc(p.badge)}</span>` : ''}
       <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFav('${esc(p.id)}')" aria-label="Ajouter aux favoris">
@@ -1666,7 +1704,7 @@ function renderProducts(){
   const hasMiddleBanners = (state.config.pageBanners || []).some(b => b.position === 'afterSecond');
   document.getElementById('editorialBreak').classList.toggle('hidden',rest.length === 0 && !hasMiddleBanners);
   document.getElementById('moreSectionHead').classList.toggle('hidden',rest.length === 0);
-  document.getElementById('productGridMore').innerHTML = rest.map(productCard).join('');
+  document.getElementById('productGridMore').innerHTML = rest.map(p => productCard(p)).join('');
   document.getElementById('moreProductCount').textContent = `${rest.length} article${rest.length > 1 ? 's' : ''}`;
   bindProductSwipes();
 }
@@ -2222,9 +2260,9 @@ function movePageBanner(id, dir){
 }
 async function uploadPageBannerImage(input, id){
   const file = input.files?.[0]; if(!file) return;
-  const data = await compressImage(file,1200,.8); if(!data) return toast('Image illisible');
+  const data = await compressImage(file,1200,.72); if(!data) return toast('Image illisible');
   const banner = (state.config.pageBanners || []).find(b => b.id === id); if(!banner) return;
-  banner.image = data; persist(true); renderExtraBanners(); renderSeller(); toast('Image de bannière mise à jour');
+  banner.image = await uploadDataUrlToStorage(data, 'banners'); persist(true); renderExtraBanners(); renderSeller(); toast('Image de bannière mise à jour');
 }
 function introTextControlsHTML(c){
   const mode = c.introTextMode || 'image';
@@ -2373,7 +2411,7 @@ function setLogoType(type){ state.config.logoType = type; persist(true); renderH
 async function uploadLogo(input){
   const file = input.files?.[0]; if(!file) return;
   const data = await compressImage(file,320,.82); if(!data) return toast('Image illisible');
-  state.config.logoImage = data; state.config.logoType = 'image'; persist(true); renderHeader(); renderSeller(); toast('Logo mis à jour');
+  state.config.logoImage = await uploadDataUrlToStorage(data, 'config'); state.config.logoType = 'image'; persist(true); renderHeader(); renderSeller(); toast('Logo mis à jour');
 }
 function removeLogo(){ state.config.logoImage = ''; state.config.logoType = 'text'; persist(true); renderHeader(); renderSeller(); }
 function syncPhones(){
@@ -2391,19 +2429,19 @@ function rebuildMarquee(){
 }
 async function uploadHeroImage(input){
   const file = input.files?.[0]; if(!file) return;
-  const data = await compressImage(file,1000,.8); if(!data) return toast('Image illisible');
-  state.config.heroImage = data; persist(true); renderHeader(); renderSeller(); toast('Bannière mise à jour');
+  const data = await compressImage(file,1000,.72); if(!data) return toast('Image illisible');
+  state.config.heroImage = await uploadDataUrlToStorage(data, 'config'); persist(true); renderHeader(); renderSeller(); toast('Bannière mise à jour');
 }
 async function uploadIntroImage(input, key){
   const file = input.files?.[0]; if(!file) return;
   const data = await compressImage(file,1000,.8); if(!data) return toast('Image illisible');
-  state.config[key] = data;
+  state.config[key] = await uploadDataUrlToStorage(data, 'config');
   persist(true); updateIntroContent(); renderSeller(); toast('Image de l’intro mise à jour');
 }
 async function uploadPaymentLogo(input, key){
   const file = input.files?.[0]; if(!file) return;
   const data = await compressImage(file,240,.82); if(!data) return toast('Image illisible');
-  state.config[key] = data;
+  state.config[key] = await uploadDataUrlToStorage(data, 'config');
   persist(true);
   renderClient();
   if(document.getElementById('directOverlay').classList.contains('open')) renderDirectOrder();
@@ -2412,14 +2450,14 @@ async function uploadPaymentLogo(input, key){
 }
 async function uploadBannerTwoImage(input){
   const file = input.files?.[0]; if(!file) return;
-  const data = await compressImage(file,1200,.8); if(!data) return toast('Image illisible');
-  state.config.bannerTwoImage = data; persist(true); renderBannerTwo(); renderEditorial(); renderSeller(); toast('Bannière 2 mise à jour');
+  const data = await compressImage(file,1200,.72); if(!data) return toast('Image illisible');
+  state.config.bannerTwoImage = await uploadDataUrlToStorage(data, 'config'); persist(true); renderBannerTwo(); renderEditorial(); renderSeller(); toast('Bannière 2 mise à jour');
 }
 async function uploadEditorialImage(input, index){
   const file = input.files?.[0]; if(!file) return;
-  const data = await compressImage(file,1200,.8); if(!data) return toast('Image illisible');
+  const data = await compressImage(file,1200,.72); if(!data) return toast('Image illisible');
   const images = Array.isArray(state.config.editorialImages) ? [...state.config.editorialImages] : ['',''];
-  images[index] = data; state.config.editorialImages = images;
+  images[index] = await uploadDataUrlToStorage(data, 'editorial'); state.config.editorialImages = images;
   persist(true); renderEditorial(); renderSeller(); toast(`Image carrousel ${index+1} mise à jour`);
 }
 
@@ -2544,7 +2582,7 @@ function setDraftPhoto(i, val){
 async function uploadProductPhoto(input, i){
   const file = input.files?.[0]; if(!file) return;
   toast('Compression & envoi de la photo…');
-  const data = await compressImage(file,900,.78); if(!data) return toast('Image illisible');
+  const data = await compressImage(file,760,.72); if(!data) return toast('Image illisible');
   const uploaded = await uploadDataUrlToStorage(data, 'products');
   productDraft.images[i] = uploaded; renderSeller();
   toast(uploaded !== data ? `Photo ${i + 1} envoyée sur le cloud` : `Photo ${i + 1} importée (local)`);
@@ -2636,7 +2674,11 @@ function importJSON(input){
   };
   reader.readAsText(file);
 }
+let imageMigrationInProgress = false;
 async function migrateImagesToStorageSilent(){
+  if(imageMigrationInProgress) return;
+  imageMigrationInProgress = true;
+  try{
   for(const p of (state.products || [])){
     if(Array.isArray(p.images)){
       for(let i = 0; i < p.images.length; i++){
@@ -2658,6 +2700,7 @@ async function migrateImagesToStorageSilent(){
   if(Array.isArray(state.config?.carousel)){
     for(const c of state.config.carousel){ if(c && isDataImage(c.image)) c.image = await uploadDataUrlToStorage(c.image, 'carousel'); }
   }
+  } finally { imageMigrationInProgress = false; }
 }
 function resetDemo(){
   if(!confirm('Réinitialiser toutes les données avec la démo AHMED STORE ?')) return;
@@ -2728,6 +2771,6 @@ handleAdminRoute();
 setTimeout(hideBootLoader, SYNC_TIMEOUT_MS + 500);
 loadFromSupabase();
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7142368e977ef06',t:'MTc5ODQ5ODM3Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7142368e977ef06',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a718a6338a5255aa',t:'MTc5ODU0NTY3Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a718a6338a5255aa',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
 </html>

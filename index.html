@@ -1862,6 +1862,7 @@ function orderText(order = null){
   if(paymentCode(method) === 'wave'){
     txt += waveInstructions(total);
     txt += `✅ *Le vendeur vérifiera la réception du paiement Wave.*\n`;
+    txt += `📸 *Veuillez envoyer la capture du paiement.*\n`;
   }else{
     txt += `💵 *Paiement à la livraison intégrale*\n`;
     txt += `📦 *À payer à la réception : ${fmt(total)}*\n`;

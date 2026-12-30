@@ -2850,7 +2850,7 @@ function saveProduct(){
   const sizes = document.getElementById('pSizes').value.split(',').map(s => s.trim()).filter(Boolean);
   const images = (d.images || []).filter(Boolean).slice(0,3);
   if(images.length < 2) return toast('Ajoutez au moins 2 photos pour cet article');
-  const obj = {id:d.id,name,price,oldPrice,categoryId:document.getElementById('pCat').value,badge:document.getElementById('pBadge').value,paymentMethod:document.getElementById('pPaymentMethod').value === 'wave' ? 'wave' : 'delivery',sizes:sizes.length ? sizes : ['Unique'],description:document.getElementById('pDesc').value.trim(),images};
+  const obj = {id:d.id,name,price,oldPrice,categoryId:document.getElementById('pCat').value,badge:document.getElementById('pBadge').value,paymentChoice:'admin_choisit',paymentMethod:document.getElementById('pPaymentMethod').value === 'wave' ? 'wave' : 'delivery',sizes:sizes.length ? sizes : ['Unique'],description:document.getElementById('pDesc').value.trim(),images};
   const idx = state.products.findIndex(p => p.id === d.id);
   if(idx >= 0) state.products[idx] = obj; else state.products.push(obj);
   editingProductId = null; productDraft = null;

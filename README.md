@@ -1,54 +1,57 @@
-[Uploading README.md…]()
 # AHMED STORE — Boutique en ligne
 
-Boutique statique monolithique (`index.html`) avec synchronisation cloud via **Supabase** et commandes via WhatsApp / Wave / Orange Money.
+Boutique statique (`index.html`) avec catalogue Supabase en lecture publique, espace vendeur protégé par une Edge Function et commandes Wave / Orange Money / livraison.
 
-## Ce qui est inclus
+## Fonctionnalités
 
-- Catalogue produits avec catégories, favoris, panier et fiche article
-- Espace vendeur discret (`index.html#admin` ou `Ctrl+Shift+A`)
-- Synchronisation Supabase avec indicateur visuel, timeout (`8 s`), bouton **Réessayer** et détection de mise à jour (`version` / `updatedAt`)
-- Identifiants administrateur conservés **uniquement en local** (`localStorage`), exclus du payload Supabase et de l'export JSON
-- Commandes incluses dans la synchronisation Supabase et préservées lors des rechargements
-- Balises SEO / Open Graph / Twitter, favicon inline, `preconnect` et `Content-Security-Policy`
-- Accessibilité des fenêtres modales (`role="dialog"`, `aria-modal`, piège de focus, restauration du focus)
+- Catalogue, catégories, favoris, panier et fiches articles.
+- Commande avec référence unique et coordonnées client.
+- **Wave Money et Orange Money : 50 % à la commande, 50 % à la livraison.**
+- Paiement à la livraison : aucun acompte, le total est payé à la réception.
+- Suivi des statuts : `pending`, `declared`, `confirmed`, `cancelled`.
+- Espace vendeur (`index.html#admin` ou `Ctrl+Shift+A`) pour voir les commandes, confirmer les paiements et modifier le catalogue.
+- Déclaration du paiement par le client et message WhatsApp prérempli vers le numéro du vendeur.
 
-## Configuration Supabase
+## Architecture de sécurité
 
-Table attendue : `store-data`
+Le site ne peut plus écrire directement dans Supabase avec sa clé publique :
 
-| Colonne | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `text` (PK) | Identifiant de la ligne (`main`) |
-| `data` | `jsonb` | État public de la boutique (`version`, `updatedAt`, `config`, `categories`, `products`, `orders`) |
+- `public.store-data` : catalogue public, **SELECT uniquement** pour `anon`.
+- `public.orders` : commandes et statuts, accessibles uniquement via la fonction serveur.
+- `public.admin_credentials` : identifiants admin hachés avec **PBKDF2-SHA256**, accessibles uniquement via la fonction serveur.
+- `storage.objects` : images publiques en lecture ; les imports passent par la fonction serveur authentifiée.
+- `supabase/functions/store-api` : toutes les écritures sensibles et la validation des commandes.
 
-### Sécurité recommandée (RLS)
+La fonction recalcule les prix et le total à partir du catalogue serveur. Un visiteur ne peut donc pas choisir un prix ou un acompte arbitraire. Chaque nouvelle commande reçoit une clé client aléatoire nécessaire pour déclarer son paiement ; cette clé ne permet pas de confirmer un paiement à la place du vendeur.
 
-L'espace vendeur repose sur une vérification locale côté client. Pour une vraie protection en production :
+### Identifiants admin
 
-1. Activez **Row Level Security (RLS)** sur `store-data`.
-2. Autorisez `SELECT` pour `anon` (lecture du catalogue).
-3. Restreignez `INSERT` / `UPDATE` / `DELETE` aux utilisateurs authentifiés (Supabase Auth) ou à une Edge Function.
-4. Changez immédiatement les identifiants par défaut (`admin` / `admin1234`) dans l'onglet **Sécurité** de l'espace vendeur.
+Les identifiants initiaux sont `admin` / `admin1234`. Changez-les immédiatement dans **Espace vendeur → Sécurité**.
 
-## Déploiement
+Ils sont stockés côté serveur, pas dans `localStorage`. Après leur modification, ils sont valables sur tous les navigateurs et téléphones, et l’ancien couple ne fonctionne plus. Les sessions admin utilisent un jeton signé de 12 heures ; changer les identifiants révoque les anciens jetons.
 
-Le site est 100 % statique : déployez `index.html` sur Netlify, Vercel, Cloudflare Pages ou GitHub Pages.
+## Commandes et WhatsApp
 
-Pour éviter que les navigateurs affichent une ancienne version après une mise à jour, configurez l'en-tête HTTP suivant sur `index.html` :
+Après la création de la commande, le client voit sa référence, le total, l’acompte et le solde. Pour Wave/Orange Money, il peut déclarer l’acompte payé. Le vendeur voit le statut et les détails dans **Commandes**, puis vérifie le reçu avant de confirmer.
 
-```
-Cache-Control: no-cache, must-revalidate
-```
+Le bouton WhatsApp ouvre `wa.me` avec un message prérempli vers le numéro du vendeur. **L’utilisateur doit cliquer puis envoyer dans WhatsApp** : aucun envoi automatique n’est prétendu. Un envoi automatique nécessiterait la configuration d’un fournisseur WhatsApp Business API avec ses identifiants ; ce fournisseur n’est pas configuré dans cette version.
 
-## Développement & vérifications
+Une déclaration de paiement est une information déclarée par le client, pas une preuve bancaire. Le vendeur reste responsable de la vérification du paiement.
 
-```bash
-npm install
-npm test
-```
+## Déploiement Supabase
 
-Le script `test/smoke.js` vérifie :
-- la validité syntaxique du JavaScript inline (`acorn`)
-- l'absence de fuite d'identifiants admin dans `buildCloudPayload` et `exportJSON`
-- la présence du timeout/retry Supabase, de la barre de synchro, de la détection de version, de la CSP, des attributs ARIA et du piège de focus.
+1. Appliquer les migrations SQL du projet Supabase.
+2. Déployer `supabase/functions/store-api/index.ts` sous le slug `store-api` avec `verify_jwt = false` (l’authentification admin est faite par le jeton de la fonction).
+3. Créer le secret serveur `ADMIN_SESSION_SECRET` avec une valeur aléatoire longue. Ne jamais le mettre dans `index.html`.
+4. Déployer `index.html` sur l’hébergeur statique et vérifier que la fonction répond aux requêtes `POST`.
+
+Le projet utilise l’URL Supabase et la clé publishable publiques dans `index.html`. La clé service role et le secret de session restent uniquement sur Supabase.
+
+## Vérifications
+
+- Syntaxe JavaScript du fichier `index.html`.
+- Tests de la fonction avec un catalogue et une base simulés : login, autorisation, validation des prix, acompte 50/50, déclarations, changement d’identifiants et upload d’image.
+- Test DOM du parcours panier → commande → déclaration → WhatsApp → espace vendeur.
+- Vérifier les politiques RLS après chaque migration et tester la fonction déployée avant la mise en ligne.
+
+Pour éviter les anciennes versions en cache, configurez `Cache-Control: no-cache, must-revalidate` sur `index.html`.

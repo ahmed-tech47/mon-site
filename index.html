@@ -765,20 +765,41 @@ const STORE_KEY = 'boutique_autonome_v3';
 const STATE_VERSION = 3;
 const APP_VERSION_KEY = 'boutique_app_version';
 const LAST_UPDATE_KEY = 'boutique_last_cloud_update';
-const CREDENTIALS_KEY = 'boutique_admin_credentials';
+const ADMIN_TOKEN_KEY = 'ahmed_admin_token';
 const SYNC_TIMEOUT_MS = 25000;
 const SUPABASE_URL = 'https://jrdoxnbfeiwstjlmqptj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_0Lk0FvRnM9HWJl05Ok_lJA_Ocutnrdf';
 const SUPABASE_TABLE = 'store-data';
 const SUPABASE_ROW_ID = 'main';
 const STORAGE_BUCKET = 'store-images';
+const SUPABASE_FN = SUPABASE_URL + '/functions/v1/store-api';
 const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
-const DEFAULT_CREDENTIALS = { adminUsername: 'admin', adminPassword: 'admin1234' };
-const isDefaultCredentials = () =>
-  state.config.adminUsername === DEFAULT_CREDENTIALS.adminUsername &&
-  state.config.adminPassword === DEFAULT_CREDENTIALS.adminPassword;
+const getAdminToken = () => {
+  try{ return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; }catch(e){ return ''; }
+};
+const valueFlag = (value) => {
+  try{ value ? sessionStorage.setItem('ahmed_default_creds','1') : sessionStorage.removeItem('ahmed_default_creds'); }catch(e){}
+};
+const setAdminSession = (token, isDefault = false) => {
+  try{
+    sessionStorage.setItem(ADMIN_TOKEN_KEY, token || '');
+    valueFlag(isDefault);
+  }catch(e){}
+};
+const isDefaultCredentials = () => {
+  try{ return sessionStorage.getItem('ahmed_default_creds') === '1'; }catch(e){ return false; }
+};
+const setDefaultCredentialsFlag = valueFlag;
+const clearAdminSession = () => {
+  try{
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    sessionStorage.removeItem('seller_session');
+    sessionStorage.removeItem('ahmed_default_creds');
+  }catch(e){}
+  adminOrders = [];
+};
 const PEX = (id, w = 940, h = 650) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=${h}&w=${w}`;
 const INTRO_BG_DEFAULT = PEX(41042450,1600,1000);
 const INTRO_TEXT_DEFAULT = PEX(18554805,1200,800);
@@ -827,7 +848,6 @@ const DEFAULT_STATE = {
     phones:{banner:'+221 78 362 08 98 / 76 943 58 24',whatsapp:'+221 78 362 08 98',wave:'+221 78 362 08 98',orangeMoney:'783620898',waveMessage:'Veuillez payer AHMED STORE🛍️ avec Wave en cliquant sur ce lien https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/',waveLink:'https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/',orangeMoneyLink:''},
     snapchat:'https://www.snapchat.com/add/ahmedstore',
     social:{facebook:'https://www.facebook.com/',x:'https://x.com/',pinterest:'https://www.pinterest.com/',linkedin:'https://www.linkedin.com/',telegram:'https://t.me/'},
-    adminUsername:'admin', adminPassword:'admin1234',
     heroTitle:'OFFREZ UN CADEAU QUI FAIT PLAISIR',
     heroSubtitle:"Précommande jusqu'au 20/12, livré avant Noël",
     heroButton:'Voir les packs Noël',
@@ -841,9 +861,9 @@ const DEFAULT_STATE = {
     legal:{
       copyright:'© {year} {shop} — Tous droits réservés',
       cgvTitle:'Conditions générales de vente',
-      cgvText:"Commandes : les articles sont réservés selon disponibilité. Paiement : livraison, Wave Money ou Orange Money selon le mode choisi. Livraison : partout au Sénégal, délai confirmé par WhatsApp. Retours : contacter la boutique avant tout retour.",
+      cgvText:"Commandes : les articles sont réservés selon disponibilité. Wave Money et Orange Money : 50 % à la commande et 50 % à la livraison. Paiement à la livraison : total à la réception. Livraison : partout au Sénégal, délai confirmé par WhatsApp. Retours : contacter la boutique avant tout retour.",
       privacyTitle:'Confidentialité',
-      privacyText:"Les coordonnées saisies dans le Compte et le panier sont enregistrées localement et synchronisées en ligne avec votre boutique. Elles sont transmises à la boutique via WhatsApp pour traiter la commande."
+      privacyText:"Les coordonnées saisies dans le Compte sont enregistrées localement sur cet appareil et transmises à la boutique via la fonction sécurisée pour traiter la commande. Le récapitulatif peut aussi être envoyé par WhatsApp. Les identifiants administrateur ne sont jamais stockés dans le navigateur."
     }
   },
   categories:[
@@ -860,6 +880,7 @@ const DEFAULT_STATE = {
 };
 
 let state, activeCat = 'all', photoIdx = {}, modalProductId = null, modalSize = 'Unique';
+let adminOrders = [], currentOrder = null, currentOrderDestination = '', checkoutInProgress = false;
 let editingProductId = null, productDraft = null, sellerCurrentTab = 'config';
 let paymentMethod = 'delivery';
 let directProductId = null, directSize = 'Unique', directPaymentMethod = 'delivery';
@@ -914,7 +935,18 @@ function restoreMissingProductPhotos(){
     if(!Array.isArray(p.images)) p.images = [];
   });
 }
-function applyIncomingState(incoming){
+function purgeLegacyCredentials(){
+  if(state?.config){
+    delete state.config.adminUsername;
+    delete state.config.adminPassword;
+  }
+  if(state){
+    delete state.adminUsername;
+    delete state.adminPassword;
+  }
+  try{ localStorage.removeItem('boutique_admin_credentials'); }catch(e){}
+}
+function applyIncomingState(incoming, allowOrders = false){
   if(!incoming || typeof incoming !== 'object') return;
   const localFavs = Array.isArray(state?.favorites) ? [...state.favorites] : [];
   const localCart = Array.isArray(state?.cart) ? [...state.cart] : [];
@@ -924,6 +956,9 @@ function applyIncomingState(incoming){
   delete incomingConfig.adminUsername;
   delete incomingConfig.adminPassword;
   const safeIncoming = { ...incoming, config: incomingConfig };
+  delete safeIncoming.orders;
+  delete safeIncoming.adminUsername;
+  delete safeIncoming.adminPassword;
   state = mergeDefaults(clone(DEFAULT_STATE), safeIncoming);
   state.config = mergeDefaults(clone(DEFAULT_STATE.config), state.config || {});
   state.config.phones = mergeDefaults(clone(DEFAULT_STATE.config.phones), state.config.phones || {});
@@ -934,14 +969,8 @@ function applyIncomingState(incoming){
   ['products','categories','favorites','cart','orders'].forEach(k => { if(!Array.isArray(state[k])) state[k] = []; });
   if(localFavs.length && !state.favorites.length) state.favorites = localFavs;
   if(localCart.length && !state.cart.length) state.cart = localCart;
-  if(Array.isArray(safeIncoming.orders)){
-    const merged = [...safeIncoming.orders];
-    localOrders.forEach(o => { if(o && o.id && !merged.some(m => m && m.id === o.id)) merged.push(o); });
-    state.orders = merged;
-  } else if(localOrders.length){
-    state.orders = localOrders;
-  }
-  loadCredentials();
+  state.orders = allowOrders && Array.isArray(incoming.orders) ? incoming.orders : localOrders;
+  purgeLegacyCredentials();
   restoreMissingProductPhotos();
   state.search = '';
 }
@@ -950,7 +979,7 @@ function load(){
   normalizePaymentDefaults();
   restoreMissingProductPhotos();
   state.search = '';
-  loadCredentials();
+  purgeLegacyCredentials();
   try{
     const raw = localStorage.getItem(STORE_KEY);
     if(raw){
@@ -965,7 +994,6 @@ function load(){
         if(Array.isArray(parsed.categories) && parsed.categories.length) state.categories = parsed.categories;
         if(Array.isArray(parsed.products)) state.products = parsed.products;
         if(parsed.config || Array.isArray(parsed.products)) hasCachedCatalogue = true;
-        loadCredentials();
         if(parsed.customer) state.customer = mergeDefaults(clone(DEFAULT_STATE.customer), parsed.customer);
         if(Array.isArray(parsed.favorites)) state.favorites = parsed.favorites;
         if(Array.isArray(parsed.cart)) state.cart = parsed.cart;
@@ -973,6 +1001,7 @@ function load(){
       }
     }
   }catch(e){}
+  purgeLegacyCredentials();
 }
 function buildCloudPayload(){
   const { adminUsername, adminPassword, ...config } = state.config || {};
@@ -981,14 +1010,14 @@ function buildCloudPayload(){
     updatedAt: new Date().toISOString(),
     config,
     categories: state.categories,
-    products: state.products,
-    orders: state.orders
+    products: state.products
   };
 }
 function writeLocalCache(){
   try{
+    const { adminUsername, adminPassword, ...config } = state.config || {};
     localStorage.setItem(STORE_KEY, JSON.stringify({
-      config: state.config,
+      config,
       categories: state.categories,
       products: state.products,
       favorites: state.favorites,
@@ -1014,10 +1043,19 @@ function withTimeout(promise, ms = SYNC_TIMEOUT_MS){
 function safeGet(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
 function showSync(message, isError = false){
   const bar = document.getElementById('syncBar');
-  if(bar) bar.classList.add('hidden');
+  if(!bar) return;
+  bar.classList.remove('hidden');
+  bar.classList.toggle('sync-error', isError);
+  const text = document.getElementById('syncText');
+  if(text) text.textContent = message;
+  document.getElementById('syncRetry')?.classList.toggle('hidden', !isError);
+  document.querySelector('#syncBar .sync-spinner')?.classList.toggle('hidden', isError);
   if(isError) console.warn('Sync:', message);
 }
-function hideSync(){ document.getElementById('syncBar')?.classList.add('hidden'); }
+function hideSync(){
+  document.getElementById('syncBar')?.classList.add('hidden');
+  document.getElementById('syncRetry')?.classList.add('hidden');
+}
 function hideBootLoader(){
   const el = document.getElementById('bootLoader');
   if(!el || el.classList.contains('boot-done')) return;
@@ -1047,28 +1085,23 @@ async function preloadCriticalImages(){
   await Promise.all(urls.map(u => preloadImage(u, 12000)));
 }
 function retrySync(){ hideSync(); loadFromSupabase(); }
-function dataUrlToBlob(dataUrl){
-  const parts = String(dataUrl).split(',');
-  const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
-  const bin = atob(parts[1] || '');
-  const bytes = new Uint8Array(bin.length);
-  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
 async function uploadDataUrlToStorage(dataUrl, folder = 'uploads'){
-  if(!supabaseClient || !supabaseClient.storage || !String(dataUrl || '').startsWith('data:image/')) return dataUrl;
+  if(!isDataImage(dataUrl)) return dataUrl;
+  if(!getAdminToken()){ toast('Connectez-vous à l’espace vendeur pour importer une image'); return dataUrl; }
+  const parts = String(dataUrl).split(',');
+  const contentType = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+  if(!['image/jpeg','image/png','image/webp','image/gif'].includes(contentType)){
+    toast('Format d’image non pris en charge'); return dataUrl;
+  }
+  const ext = (contentType.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg';
+  const safeFolder = /^[a-z0-9_-]+$/i.test(folder) ? folder : 'uploads';
+  const filePath = `${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
   try{
-    const blob = dataUrlToBlob(dataUrl);
-    const ext = (blob.type.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg';
-    const filePath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
-    const { error } = await supabaseClient.storage
-      .from(STORAGE_BUCKET)
-      .upload(filePath, blob, { contentType: blob.type || 'image/jpeg', upsert: true, cacheControl: '31536000' });
-    if(error){ console.error('Storage upload error:', error); return dataUrl; }
-    const { data } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
-    return (data && data.publicUrl) ? data.publicUrl : dataUrl;
+    await storeApi('upload-image', { path: filePath, contentType, base64: parts[1] || '' }, true);
+    return `${SUPABASE_URL}/storage/v1/object/public/${STORAGE_BUCKET}/${filePath}`;
   }catch(e){
-    console.error('Storage upload exception:', e);
+    console.error('Envoi image impossible:', e);
+    toast('Image non envoyée — reconnectez-vous ou réessayez');
     return dataUrl;
   }
 }
@@ -1076,14 +1109,14 @@ function isDataImage(v){ return typeof v === 'string' && v.startsWith('data:imag
 function countBase64Images(){
   let n = 0;
   (state.products || []).forEach(p => (p.images || []).forEach(img => { if(isDataImage(img)) n++; }));
-  ['heroImage','bannerTwoImage','logoImage','introBgImage','introTextImage'].forEach(k => { if(isDataImage(state.config?.[k])) n++; });
+  ['heroImage','bannerTwoImage','logoImage','introBackgroundImage','introBgImage','introTextImage'].forEach(k => { if(isDataImage(state.config?.[k])) n++; });
   (state.config?.editorialImages || []).forEach(img => { if(isDataImage(img)) n++; });
   (state.config?.pageBanners || []).forEach(b => { if(isDataImage(b?.image)) n++; });
   (state.config?.carousel || []).forEach(c => { if(isDataImage(c?.image)) n++; });
   return n;
 }
 async function migrateImagesToStorage(){
-  if(!supabaseClient || !supabaseClient.storage) return toast('Supabase Storage indisponible');
+  if(!getAdminToken()) return toast('Connectez-vous à l’espace vendeur pour migrer les images');
   const total = countBase64Images();
   if(!total) return toast('Toutes les images sont déjà optimisées');
   if(!confirm(`Migrer ${total} image(s) vers Supabase Storage (${STORAGE_BUCKET}) pour accélérer le chargement du site ?`)) return;
@@ -1102,7 +1135,7 @@ async function migrateImagesToStorage(){
       for(let i = 0; i < p.images.length; i++) p.images[i] = await step(p.images[i], 'products');
     }
   }
-  for(const k of ['heroImage','bannerTwoImage','logoImage','introBgImage','introTextImage']){
+  for(const k of ['heroImage','bannerTwoImage','logoImage','introBackgroundImage','introBgImage','introTextImage']){
     if(isDataImage(state.config?.[k])) state.config[k] = await step(state.config[k], 'config');
   }
   if(Array.isArray(state.config?.editorialImages)){
@@ -1122,53 +1155,63 @@ async function migrateImagesToStorage(){
     toast(`${migrated}/${total} image(s) migrée(s) — site ultra-rapide !`);
   } else {
     hideSync();
-    toast('Échec de la migration — vérifiez les policies INSERT sur le bucket store-images');
+    toast('Échec de la migration — vérifiez votre session et la connexion');
   }
 }
-function loadCredentials(){
+async function storeApi(action, data = {}, requireAdmin = false){
+  const payload = { ...data, action };
+  if(requireAdmin) payload.token = getAdminToken();
+  let response;
   try{
-    const raw = localStorage.getItem(CREDENTIALS_KEY);
-    if(!raw) return;
-    const c = JSON.parse(raw);
-    if(c && typeof c === 'object'){
-      if(c.adminUsername) state.config.adminUsername = String(c.adminUsername);
-      if(c.adminPassword) state.config.adminPassword = String(c.adminPassword);
-    }
-  }catch(e){}
+    response = await withTimeout(fetch(SUPABASE_FN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY },
+      body: JSON.stringify(payload)
+    }), SYNC_TIMEOUT_MS);
+  }catch(e){
+    const error = new Error('network_error');
+    error.code = 'network_error';
+    throw error;
+  }
+  let result = {};
+  try{ result = await response.json(); }catch(e){}
+  if(!response.ok || !result.ok){
+    const error = new Error(result.error || `HTTP ${response.status}`);
+    error.status = response.status;
+    error.code = result.error || 'request_failed';
+    if(requireAdmin && response.status === 401) clearAdminSession();
+    throw error;
+  }
+  return result;
 }
-function saveCredentials(){
-  try{
-    localStorage.setItem(CREDENTIALS_KEY, JSON.stringify({
-      adminUsername: state.config.adminUsername || DEFAULT_CREDENTIALS.adminUsername,
-      adminPassword: state.config.adminPassword || DEFAULT_CREDENTIALS.adminPassword
-    }));
-  }catch(e){}
+async function refreshAdminOrders(){
+  if(!getAdminToken()){ adminOrders = []; return adminOrders; }
+  const result = await storeApi('list-orders', {}, true);
+  adminOrders = Array.isArray(result.orders) ? result.orders : [];
+  return adminOrders;
 }
 async function syncToSupabase(showFeedback = false){
-  if(!supabaseClient){
-    if(showFeedback) toast('Supabase indisponible — modifications conservées localement');
-    return;
+  if(!getAdminToken()){
+    if(showFeedback) toast('Connectez-vous à l’espace vendeur pour synchroniser en ligne');
+    return false;
   }
   try{
-    if(supabaseClient.storage && countBase64Images() > 0) await migrateImagesToStorageSilent();
-    const payload = buildCloudPayload();
-    const { error } = await withTimeout(
-      supabaseClient.from(SUPABASE_TABLE).upsert({ id: SUPABASE_ROW_ID, data: payload }, { onConflict: 'id' })
-    );
-    if(error){
-      console.error('Supabase sync error:', error);
-      showSync('Synchronisation impossible — vos modifications restent enregistrées localement.', true);
-      if(showFeedback) toast('Enregistré en local — vérifiez la synchro Supabase');
-      return;
+    if(countBase64Images() > 0){
+      await migrateImagesToStorageSilent();
+      if(countBase64Images() > 0) throw new Error('images_not_uploaded');
     }
+    const payload = buildCloudPayload();
+    await storeApi('save-state', { payload }, true);
     try{ localStorage.setItem(LAST_UPDATE_KEY, payload.updatedAt); }catch(e){}
     writeLocalCache();
     hideSync();
     if(showFeedback) toast('Modifications synchronisées en ligne');
+    return true;
   }catch(err){
-    console.error('Supabase network error:', err);
-    showSync('Connexion impossible — vos modifications restent enregistrées localement.', true);
-    if(showFeedback) toast('Enregistré en local (hors ligne)');
+    console.error('Synchronisation serveur impossible:', err);
+    showSync(err.code === 'unauthorized' ? 'Session expirée — reconnectez-vous.' : 'Synchronisation impossible — modifications conservées localement.', true);
+    if(showFeedback) toast(err.code === 'unauthorized' ? 'Session expirée, reconnectez-vous' : 'Non synchronisé — vérifiez la connexion');
+    return false;
   }
 }
 function scheduleCloudSync(showFeedback = false){
@@ -1202,7 +1245,7 @@ async function loadFromSupabase(){
         if(lastUpdate && lastUpdate !== remoteUpdate) toast('Catalogue mis à jour');
       }
       hideSync();
-    } else {
+    } else if(getAdminToken()) {
       await syncToSupabase(false);
     }
   }catch(err){
@@ -1213,6 +1256,9 @@ async function loadFromSupabase(){
     renderClient();
     await preloadCriticalImages();
     hideBootLoader();
+    if(getAdminToken()){
+      try{ await refreshAdminOrders(); }catch(e){ console.warn('Commandes admin non chargées:', e); }
+    }
     if(document.getElementById('sellerOverlay')?.classList.contains('open')) renderSeller();
   }
 }
@@ -1745,18 +1791,123 @@ function paymentNumber(method){
   const p = state.config.phones;
   return method === 'Wave' ? p.wave : method === 'Orange Money' ? p.orangeMoney : p.whatsapp;
 }
-function orderText(method){
-  const c = state.config, cu = state.customer;
-  let txt = `🛍️ *${c.shopName}* — Nouvelle commande\n────────────────────\n`;
-  state.cart.forEach(i => {
-    const p = state.products.find(x => x.id === i.productId); if(!p) return;
-    txt += `• ${p.name} | Taille : ${i.size} ×${i.qty} = ${fmt(p.price * i.qty)}\n`;
-  });
-  txt += `────────────────────\n💰 *Total : ${fmt(cartTotal())}*\n💳 Mode : ${method}\n`;
+function isMobileMoneyMethod(method){ return /wave|orange/i.test(String(method || '')); }
+function depositAmount(method, total){ return isMobileMoneyMethod(method) ? Math.round((Number(total) || 0) / 2) : 0; }
+function paymentStatusLabel(status){
+  return ({ pending:'En attente', declared:'Paiement déclaré', confirmed:'Payé / confirmé', cancelled:'Annulé' })[status] || 'En attente';
+}
+function orderItemsFromCart(){
+  return state.cart.map(i => {
+    const p = state.products.find(x => x.id === i.productId);
+    return p ? { productId:p.id, name:p.name, size:i.size, qty:i.qty, price:p.price } : null;
+  }).filter(Boolean);
+}
+function orderText(method, order = null){
+  const c = state.config, cu = order?.customer || state.customer || {};
+  const items = order?.items || orderItemsFromCart();
+  const total = Number(order?.total ?? cartTotal()) || 0;
+  const deposit = Number(order?.deposit ?? depositAmount(method, total)) || 0;
+  const remaining = Number(order?.remaining ?? (total - deposit)) || 0;
+  let txt = `🛍️ *${c.shopName}* — ${order?.ref ? 'Commande ' + order.ref : 'Nouvelle commande'}\n────────────────────\n`;
+  items.forEach(i => { txt += `• ${i.name} | Taille : ${i.size} ×${i.qty} = ${fmt(i.price * i.qty)}\n`; });
+  txt += `────────────────────\n💰 *Total : ${fmt(total)}*\n💳 Mode : ${method}\n`;
+  if(deposit > 0) txt += `📥 *Acompte à la commande : ${fmt(deposit)}*\n📦 *Solde à la livraison : ${fmt(remaining)}*\n`;
+  else txt += `💵 *À payer à la livraison : ${fmt(total)}*\n`;
   if(cu.name) txt += `👤 ${cu.name}\n`;
   if(cu.phone) txt += `📞 ${cu.phone}\n`;
   if(cu.address || cu.city) txt += `📍 ${[cu.address,cu.city].filter(Boolean).join(', ')}\n`;
   return txt;
+}
+function adminOrderText(o){
+  let txt = `🛍️ *${state.config.shopName}* — Commande ${o.ref || o.id}\n────────────────────\n`;
+  (o.items || []).forEach(i => { txt += `• ${i.name} | ${i.size} ×${i.qty} = ${fmt(i.price * i.qty)}\n`; });
+  txt += `────────────────────\n💰 Total : ${fmt(o.total)}\n💳 ${o.method}\n`;
+  if(Number(o.deposit) > 0) txt += `📥 Acompte : ${fmt(o.deposit)} — ${paymentStatusLabel(o.deposit_status)}\n📦 Solde : ${fmt(o.remaining)} — ${paymentStatusLabel(o.remaining_status)}\n`;
+  if(o.customer_name) txt += `👤 ${o.customer_name}\n`;
+  if(o.customer_phone) txt += `📞 ${o.customer_phone}\n`;
+  if(o.customer_address || o.customer_city) txt += `📍 ${[o.customer_address,o.customer_city].filter(Boolean).join(', ')}\n`;
+  return txt;
+}
+function paymentUrlForOrder(order){
+  const txt = orderText(order.method, order);
+  if(order.method === 'Wave Money') return paymentDestination('Wave', paymentNumber('Wave'), txt);
+  if(order.method === 'Orange Money') return paymentDestination('Orange Money', paymentNumber('Orange Money'), txt);
+  return waLink(state.config.phones.whatsapp, txt);
+}
+function openOrderWhatsApp(order = currentOrder){
+  if(!order) return;
+  const details = order.customer ? orderText(order.method, order) : adminOrderText(order);
+  const status = Number(order.deposit) > 0 ? `\nStatut acompte : ${paymentStatusLabel(order.deposit_status)}` : '';
+  const declared = order.deposit_status === 'declared' || order.remaining_status === 'declared';
+  const message = `${declared ? '✅ *Paiement déclaré*' : '🛍️ *Nouvelle commande*'} — ${state.config.shopName}\n${details}${status}`;
+  window.open(waLink(state.config.phones.whatsapp, message), '_blank', 'noopener');
+}
+function showOrderConfirmation(order, destination = ''){
+  currentOrder = order;
+  currentOrderDestination = destination || paymentUrlForOrder(order);
+  const deposit = Number(order.deposit) || 0;
+  const depositStatus = order.deposit_status || 'pending';
+  const remainingStatus = order.remaining_status || 'pending';
+  const canDeclareDeposit = deposit > 0 && depositStatus === 'pending' && !!order.customerKey;
+  const canDeclareRemaining = deposit > 0 && depositStatus === 'confirmed' && remainingStatus === 'pending' && !!order.customerKey;
+  const paymentLabel = /wave|orange/i.test(order.method) ? 'Ouvrir le paiement' : 'Ouvrir WhatsApp';
+  document.getElementById('legalTitle').textContent = 'Commande enregistrée';
+  document.getElementById('legalBody').innerHTML = `
+    <div class="notice notice-success"><b>Commande ${esc(order.ref || order.id)} enregistrée.</b><br>Le vendeur la voit dans son espace vendeur.</div>
+    <p><b>Total :</b> ${fmt(order.total)}<br><b>Mode :</b> ${esc(order.method)}</p>
+    ${deposit > 0 ? `<p><b>Acompte (50 %) :</b> ${fmt(deposit)}<br><b>Statut :</b> ${paymentStatusLabel(depositStatus)}<br><b>Solde à la livraison :</b> ${fmt(order.remaining)}<br><b>Statut du solde :</b> ${paymentStatusLabel(remainingStatus)}</p>` : `<p><b>À payer à la livraison :</b> ${fmt(order.total)}</p>`}
+    <p class="summary-note">Une déclaration indique au vendeur que vous avez payé, mais ne remplace pas sa vérification du reçu Wave ou Orange Money. Après la déclaration, WhatsApp s’ouvre avec le message : envoyez-le pour notifier le vendeur.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      ${canDeclareDeposit ? `<button class="primary-btn" onclick="declareOrderPayment('deposit')">J’ai payé l’acompte</button>` : ''}
+      ${canDeclareRemaining ? `<button class="primary-btn" onclick="declareOrderPayment('remaining')">J’ai payé le solde</button>` : ''}
+      <a class="secondary-btn" href="${esc(currentOrderDestination)}" target="_blank" rel="noopener">${paymentLabel}</a>
+      <button class="secondary-btn" onclick="openOrderWhatsApp()">Envoyer la notification WhatsApp</button>
+    </div>`;
+  document.getElementById('legalOverlay').classList.add('open');
+}
+async function declareOrderPayment(part = 'deposit'){
+  const order = currentOrder;
+  if(!order?.id || !order.customerKey) return toast('Clé de commande introuvable — refaites la commande');
+  try{
+    await storeApi('declare-payment', { id:order.id, customerKey:order.customerKey, part });
+    const statusKey = part === 'remaining' ? 'remaining_status' : 'deposit_status';
+    const dateKey = part === 'remaining' ? 'remaining_declared_at' : 'deposit_declared_at';
+    order[statusKey] = 'declared'; order[dateKey] = new Date().toISOString();
+    const local = state.orders.find(o => o.id === order.id);
+    if(local) Object.assign(local, { [statusKey]:'declared', [dateKey]:order[dateKey] });
+    writeLocalCache(); renderAccount(); showOrderConfirmation(order, currentOrderDestination);
+    toast('Paiement déclaré au vendeur');
+    openOrderWhatsApp(order);
+  }catch(e){
+    toast(e.code === 'invalid_order_key' ? 'Cette commande ne peut plus être déclarée' : 'Déclaration impossible — réessayez');
+  }
+}
+async function submitCustomerOrder(items, method, direct = false){
+  const cu = state.customer || {};
+  const result = await storeApi('submit-order', { order:{
+    items, method,
+    customer_name:cu.name || '', customer_phone:cu.phone || '',
+    customer_address:cu.address || '', customer_city:cu.city || ''
+  } });
+  const safeItems = (Array.isArray(result.items) ? result.items : items).map(i => {
+    const p = state.products.find(x => x.id === i.productId);
+    return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0) };
+  });
+  const order = {
+    id:result.id, ref:result.ref, customerKey:result.customerKey,
+    date:new Date().toISOString(), items:safeItems,
+    total:result.total, deposit:result.deposit, remaining:result.remaining, method:result.method,
+    deposit_status:'pending', remaining_status:'pending',
+    customer:{ name:cu.name || '', phone:cu.phone || '', address:cu.address || '', city:cu.city || '' }, direct
+  };
+  state.orders.unshift(order);
+  writeLocalCache(); renderAccount();
+  return order;
+}
+function openPaymentForOrder(order){
+  currentOrderDestination = paymentUrlForOrder(order);
+  showOrderConfirmation(order, currentOrderDestination);
+  window.open(currentOrderDestination, '_blank', 'noopener');
 }
 function renderCart(){
   const el = document.getElementById('view-cart');
@@ -1764,6 +1915,9 @@ function renderCart(){
     el.innerHTML = `<h2 class="page-title">Mon panier</h2><div class="empty-state"><div class="empty-icon">🛒</div><h3>Votre panier est vide</h3><p>Ajoutez des articles pour commencer votre commande.</p><button class="primary-btn" onclick="go('shop')">Voir les articles</button></div>`;
     return;
   }
+  const total = cartTotal();
+  const selectedMethod = paymentMethod === 'wave' ? 'Wave Money' : paymentMethod === 'orange' ? 'Orange Money' : 'Paiement à la livraison';
+  const selectedDeposit = depositAmount(selectedMethod, total);
   const items = state.cart.map(i => {
     const p = state.products.find(x => x.id === i.productId); if(!p) return '';
     const img = (p.images || [])[0] || FALLBACK_IMG;
@@ -1788,9 +1942,11 @@ function renderCart(){
     <div class="cart-layout">
       <div>${items}</div>
       <div class="summary-card">
-        <div class="summary-row"><span>Total à payer</span><span class="summary-total">${fmt(cartTotal())}</span></div>
+        <div class="summary-row"><span>Total de la commande</span><span class="summary-total">${fmt(total)}</span></div>
+        <div class="summary-row"><span>Acompte à la commande</span><strong>${fmt(selectedDeposit)}</strong></div>
+        <div class="summary-row"><span>Solde à la livraison</span><strong>${fmt(total - selectedDeposit)}</strong></div>
         <div class="payment-section">
-          <div class="payment-heading"><h3>Paiement</h3><span>Total exact : <b>${fmt(cartTotal())}</b></span></div>
+          <div class="payment-heading"><h3>Paiement</h3><span>Total exact : <b>${fmt(total)}</b></span></div>
           <div class="payment-options" role="radiogroup" aria-label="Mode de paiement">
             ${paymentCard('delivery','Paiement à la livraison','', '', cartTotal())}
             ${paymentCard('wave','Wave Money','wave', paymentNumber('Wave'), cartTotal())}
@@ -1806,10 +1962,10 @@ function renderCart(){
             <p class="wave-message">${esc(getWaveMessage())}</p>
           </div>
           <div class="checkout-bottom-bar">
-            <span>Total<strong>${fmt(cartTotal())}</strong></span>
+            <span>Total<strong>${fmt(total)}</strong></span>
             <button class="primary-btn" onclick="confirmCheckout()">COMMANDER</button>
           </div>
-          <p class="summary-note">Sélectionnez un mode avec le bouton radio. Wave et Orange Money ouvrent le lien configuré ou WhatsApp avec le récapitulatif et le montant exact.</p>
+          <p class="summary-note">Wave et Orange Money : payez ${fmt(selectedDeposit)} à la commande, puis ${fmt(total - selectedDeposit)} à la livraison. La commande et sa référence sont enregistrées avant le paiement.</p>
         </div>
         <div class="contact-payment-panel">
           <h3>Contact & paiement</h3>
@@ -1840,14 +1996,17 @@ function copyWaveMessage(){ copyText(getWaveMessage(),'Message Wave'); }
 function copyWaveLink(){ copyText(getWaveLink(),'Lien Wave'); }
 function paymentCard(id, label, iconName, number, amount, context = 'cart'){
   const selected = context === 'direct' ? directPaymentMethod === id : paymentMethod === id;
-  const descriptions = {wave:'Paiement en ligne via votre lien Wave',orange:'Paiement mobile avec confirmation',delivery:'Paiement comptant à la réception'};
-  const note = id === 'delivery' ? 'À la réception' : id === 'wave' ? 'Lien de paiement direct' : number;
+  const mobile = id === 'wave' || id === 'orange';
+  const deposit = mobile ? depositAmount(id === 'wave' ? 'Wave Money' : 'Orange Money', amount) : 0;
+  const descriptions = {wave:'50 % à la commande · 50 % à la livraison',orange:'50 % à la commande · 50 % à la livraison',delivery:'Paiement comptant à la réception'};
+  const note = id === 'delivery' ? 'À la réception' : mobile ? `Solde ${fmt(amount - deposit)} · ${number}` : number;
+  const amountLabel = mobile ? `Acompte ${fmt(deposit)}` : fmt(amount);
   const waveMessage = id === 'wave' ? `<span class="payment-wave-message">${esc(getWaveMessage())}</span>` : '';
   const copyButton = id === 'orange' ? `<button type="button" class="payment-copy-btn" onclick="copyOrangeFromCard(event)">Copier</button>` : '';
   return `<label class="payment-card ${id} ${selected ? 'selected' : ''}">
     <input type="radio" name="paymentMethod" value="${id}" ${selected ? 'checked' : ''} onchange="selectPaymentContext('${context}','${id}')">
     <span class="radio-dot"></span>
-    <span class="payment-copy"><span class="payment-name">${label}</span><span class="payment-desc">${descriptions[id]}</span><span class="payment-amount">${fmt(amount)}</span><span class="payment-num">${esc(note)}</span>${waveMessage}${copyButton}</span>
+    <span class="payment-copy"><span class="payment-name">${label}</span><span class="payment-desc">${descriptions[id]}</span><span class="payment-amount">${amountLabel}</span><span class="payment-num">${esc(note)}</span>${waveMessage}${copyButton}</span>
     <span class="payment-visual">${paymentVisual(id)}</span>
   </label>`;
 }
@@ -1868,24 +2027,39 @@ function confirmCheckout(){
   const label = paymentMethod === 'delivery' ? 'Paiement à la livraison' : method;
   checkout(method, label);
 }
-function checkout(method, displayMethod){
+async function checkout(method, displayMethod){
+  if(checkoutInProgress) return;
   if(!state.cart.length) return toast('Votre panier est vide');
-  const isDelivery = method === 'delivery';
-  const number = isDelivery ? state.config.phones.whatsapp : paymentNumber(method);
-  const label = displayMethod || method;
-  const txt = orderText(label), total = cartTotal();
-  const items = state.cart.map(i => ({...i}));
-  state.orders.unshift({id:uid(),date:new Date().toLocaleString('fr-FR'),items,total,method:label,number});
-  state.cart = []; save(false);
-  if(method === 'Wave') copyWaveMessage();
-  else if(!isDelivery && method !== 'WhatsApp') copyPhone(number, method);
-  const destination = isDelivery ? waLink(number, txt) : paymentDestination(method, number, txt);
-  window.open(destination, '_blank');
+  const items = orderItemsFromCart();
+  if(!items.length) return toast('Le catalogue doit être rechargé avant de commander');
+  checkoutInProgress = true;
+  try{
+    const label = displayMethod || (method === 'delivery' ? 'Paiement à la livraison' : method);
+    const order = await submitCustomerOrder(items, label, false);
+    state.cart = [];
+    save(false);
+    openPaymentForOrder(order);
+    if(/wave/i.test(order.method)) copyWaveMessage();
+    else if(/orange/i.test(order.method)) copyPhone(paymentNumber('Orange Money'), 'Orange Money');
+  }catch(e){
+    console.error('Commande impossible:', e);
+    toast(e.code === 'network_error' ? 'Connexion impossible — votre panier est conservé' : 'Commande refusée — vérifiez le catalogue et réessayez');
+  }finally{
+    checkoutInProgress = false;
+  }
+}
+function resumeOrder(id){
+  const order = state.orders.find(o => String(o.id || '') === String(decodeURIComponent(id)));
+  if(!order) return toast('Commande introuvable sur cet appareil');
+  showOrderConfirmation(order, paymentUrlForOrder(order));
 }
 function renderAccount(){
   const cu = state.customer || {}, c = state.config;
-  const ordersHtml = state.orders.length ? state.orders.slice(0,8).map(o => `
-    <div class="order-row"><div><strong>${esc(o.method)} · ${fmt(o.total)}</strong><span>${esc(o.date)} · ${o.items.reduce((a,b) => a + b.qty,0)} article(s)</span></div><span>Enregistrée</span></div>`).join('') : `<p class="summary-note">Aucune commande enregistrée sur cet appareil.</p>`;
+  const ordersHtml = state.orders.length ? state.orders.slice(0,8).map(o => {
+    const status = Number(o.deposit) > 0 ? paymentStatusLabel(o.deposit_status) : 'Enregistrée';
+    const details = o.id ? `<button class="secondary-btn" onclick="resumeOrder('${encodeURIComponent(String(o.id))}')">Détails</button>` : '';
+    return `<div class="order-row"><div><strong>${esc(o.method)} · ${fmt(o.total)}</strong><span>${esc(o.ref || o.date || '')} · ${(o.items || []).reduce((a,b) => a + (Number(b.qty) || 0),0)} article(s)</span></div><span>${status}</span>${details}</div>`;
+  }).join('') : `<p class="summary-note">Aucune commande enregistrée sur cet appareil.</p>`;
   document.getElementById('view-account').innerHTML = `
     <h2 class="page-title">Mon compte</h2>
     <div class="account-grid">
@@ -1898,7 +2072,7 @@ function renderAccount(){
           <div class="field full"><label>Ville</label><input class="input" value="${esc(cu.city)}" placeholder="Dakar" oninput="setCustomer('city',this.value)"></div>
         </div>
       </div>
-      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}</div>
+      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}<p class="summary-note">Le vendeur voit aussi les commandes dans son espace sécurisé.</p></div>
     </div>
     <div class="panel" style="margin-top:16px">
       <h3>Contact & réseaux</h3>
@@ -1943,31 +2117,34 @@ function renderDirectOrder(){
     <div>${sizes.map(s => `<button class="size-btn ${s === directSize ? 'active' : ''}" onclick="selectDirectSize('${esc(s)}')">${esc(s)}</button>`).join('')}</div>
     <div class="field-label" style="margin-top:16px">Paiement</div>
     <div class="payment-options">
-      ${paymentCard('wave','Wave Money','wave',getWaveLink(),directAmount(),'direct')}
+      ${paymentCard('wave','Wave Money','wave',paymentNumber('Wave'),directAmount(),'direct')}
       ${paymentCard('orange','Orange Money','orange',paymentNumber('Orange Money'),directAmount(),'direct')}
       ${paymentCard('delivery','Paiement à la livraison','', '',directAmount(),'direct')}
     </div>
-    <p class="summary-note">Le panier existant n'est pas modifié. La commande directe est enregistrée avec le montant exact de l'article.</p>`;
+    <p class="summary-note">Le panier existant n'est pas modifié. Wave et Orange Money : 50 % à la commande, 50 % à la livraison.</p>`;
   document.getElementById('directCheckoutBar').innerHTML = `<div class="direct-total"><span>Total</span><strong>${fmt(directAmount())}</strong></div><button class="primary-btn direct-confirm" onclick="confirmDirectOrder()">COMMANDER</button>`;
 }
 function selectDirectSize(size){ directSize = size; renderDirectOrder(); }
 function closeDirectOrder(){ document.getElementById('directOverlay').classList.remove('open'); }
-function confirmDirectOrder(){
+async function confirmDirectOrder(){
+  if(checkoutInProgress) return;
   const p = currentDirectProduct(); if(!p) return toast('Article introuvable');
-  const amount = directAmount(), method = directPaymentMethod;
+  const method = directPaymentMethod;
   const label = method === 'wave' ? 'Wave Money' : method === 'orange' ? 'Orange Money' : 'Paiement à la livraison';
-  const number = method === 'wave' ? getWaveLink() : method === 'orange' ? paymentNumber('Orange Money') : state.config.phones.whatsapp;
-  const txt = `Bonjour ${state.config.shopName}, commande directe :\n• ${p.name} | Taille : ${directSize} | ${fmt(amount)}\nMode : ${label}`;
-  state.orders.unshift({id:uid(),date:new Date().toLocaleString('fr-FR'),items:[{key:'direct::'+p.id+'::'+directSize,productId:p.id,size:directSize,qty:1}],total:amount,method:label,number,direct:true});
-  persist(false);
-  if(method === 'wave'){
-    copyWaveMessage(); window.open(getWaveLink(),'_blank');
-  } else if(method === 'orange'){
-    copyPhone(number,'Orange Money'); window.open(paymentDestination('Orange Money',number,txt),'_blank');
-  } else {
-    window.open(waLink(number,txt),'_blank'); toast('Commande à la livraison enregistrée');
+  const items = [{ productId:p.id, name:p.name, size:directSize, qty:1, price:p.price }];
+  checkoutInProgress = true;
+  try{
+    const order = await submitCustomerOrder(items, label, true);
+    closeDirectOrder();
+    openPaymentForOrder(order);
+    if(/wave/i.test(order.method)) copyWaveMessage();
+    else if(/orange/i.test(order.method)) copyPhone(paymentNumber('Orange Money'), 'Orange Money');
+  }catch(e){
+    console.error('Commande directe impossible:', e);
+    toast(e.code === 'network_error' ? 'Connexion impossible — réessayez' : 'Commande refusée — vérifiez le catalogue');
+  }finally{
+    checkoutInProgress = false;
   }
-  closeDirectOrder();
 }
 
 function openProduct(id, keepSize = false){
@@ -2089,41 +2266,59 @@ function closePin(){ document.getElementById('pinOverlay').classList.remove('ope
 async function checkPin(){
   const username = document.getElementById('adminLogin').value.trim();
   const password = document.getElementById('adminPassword').value;
-  const validUsername = String(state.config.adminUsername || 'admin');
-  const validPassword = String(state.config.adminPassword || 'admin1234');
-  if(username === validUsername && password === validPassword){
-    try{ sessionStorage.setItem('seller_session','1'); }catch(e){}
+  const button = document.querySelector('#pinOverlay .primary-btn');
+  if(button) button.disabled = true;
+  try{
+    const result = await storeApi('login', { username, password });
+    setAdminSession(result.token, result.isDefault);
     closePin();
     await loadFromSupabase();
-    openSeller();
+    await openSeller();
     if(isDefaultCredentials()) setTimeout(() => toast('Sécurité : changez le mot de passe par défaut (onglet Sécurité).'), 500);
-  } else {
-    document.getElementById('pinError').classList.remove('hidden');
+  }catch(e){
+    const error = document.getElementById('pinError');
+    error.textContent = e.code === 'network_error' ? 'Connexion impossible. Vérifiez Internet et réessayez.' : 'Identifiant ou mot de passe incorrect';
+    error.classList.remove('hidden');
     document.getElementById('adminPassword').select();
+  }finally{
+    if(button) button.disabled = false;
   }
 }
-function saveAdminCredentials(){
+async function saveAdminCredentials(){
   const usernameInput = document.getElementById('adminUsernameInput');
   const passwordInput = document.getElementById('adminPasswordInput');
   if(!usernameInput || !passwordInput) return;
   const username = usernameInput.value.trim(), password = passwordInput.value;
-  if(!username || !password) return toast('Identifiant et mot de passe obligatoires');
+  if(username.length < 3) return toast('Identifiant trop court (3 caractères minimum)');
   if(password.length < 6) return toast('Mot de passe trop court (6 caractères minimum)');
-  state.config.adminUsername = username;
-  state.config.adminPassword = password;
-  saveCredentials();
-  persist(true); toast('Identifiants administrateur enregistrés (gardés sur cet appareil)');
+  try{
+    const result = await storeApi('save-credentials', { username, password }, true);
+    setDefaultCredentialsFlag(result.isDefault);
+    usernameInput.value = '';
+    passwordInput.value = '';
+    renderSeller();
+    toast('Identifiants enregistrés sur le serveur — valables sur tous les appareils');
+  }catch(e){
+    toast(e.code === 'unauthorized' ? 'Session expirée, reconnectez-vous' : 'Impossible d’enregistrer les identifiants');
+  }
 }
-function openSeller(){
-  let connected = false;
-  try{ connected = sessionStorage.getItem('seller_session') === '1'; }catch(e){}
-  if(!connected){ openPin(); return; }
-  sellerCurrentTab = 'dashboard'; renderSeller(); document.getElementById('sellerOverlay').classList.add('open');
+async function openSeller(){
+  if(!getAdminToken()){ openPin(); return; }
+  sellerCurrentTab = 'dashboard';
+  document.getElementById('sellerOverlay').classList.add('open');
+  renderSeller();
+  try{
+    await refreshAdminOrders();
+    renderSeller();
+  }catch(e){
+    if(!getAdminToken()){ closeSeller(); openPin(); }
+    else toast('Commandes non actualisées — vérifiez la connexion');
+  }
   if(isDefaultCredentials()) setTimeout(() => toast('Sécurité : changez le mot de passe par défaut (onglet Sécurité).'), 500);
 }
 function closeSeller(){ document.getElementById('sellerOverlay').classList.remove('open'); renderClient(); }
 function logoutSeller(){
-  try{ sessionStorage.removeItem('seller_session'); }catch(e){}
+  clearAdminSession();
   closeSeller(); go('shop'); toast('Déconnexion vendeur');
 }
 function sellerTab(tab){ sellerCurrentTab = tab; renderSeller(); }
@@ -2147,7 +2342,7 @@ function renderSellerDashboard(box){
     <div class="dashboard-stats">
       <div class="dashboard-stat"><span>Articles</span><strong>${state.products.length}</strong></div>
       <div class="dashboard-stat"><span>En stock</span><strong>${inStock}</strong></div>
-      <div class="dashboard-stat"><span>Commandes</span><strong>${state.orders.length}</strong></div>
+      <div class="dashboard-stat"><span>Commandes</span><strong>${adminOrders.length}</strong></div>
     </div>
     <div class="dashboard-nav">
       <button onclick="sellerTab('products')">Articles</button>
@@ -2158,10 +2353,64 @@ function renderSellerDashboard(box){
     </div>
   </div>`;
 }
+function formatOrderDate(value){
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? String(value || '') : date.toLocaleString('fr-FR');
+}
+function adminOrderCard(o){
+  const id = encodeURIComponent(String(o.id));
+  const deposit = Number(o.deposit) || 0;
+  const options = selected => ['pending','declared','confirmed','cancelled'].map(status => `<option value="${status}" ${selected === status ? 'selected' : ''}>${paymentStatusLabel(status)}</option>`).join('');
+  return `<div class="seller-card" style="border-top:3px solid var(--accent)">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div><strong>${esc(o.ref || o.id)}</strong><div class="help-text">${esc(formatOrderDate(o.created_at))} · ${esc(o.method || '')}</div></div>
+      <span class="notice notice-warning" style="padding:6px 8px">${paymentStatusLabel(deposit > 0 ? o.deposit_status : o.remaining_status)}</span>
+    </div>
+    <p style="margin:10px 0"><b>${esc(o.customer_name || 'Client non nommé')}</b><br>${esc(o.customer_phone || 'Téléphone non renseigné')}<br>${esc([o.customer_address,o.customer_city].filter(Boolean).join(', '))}</p>
+    <div style="border-top:1px solid var(--line);padding-top:8px">
+      ${(o.items || []).map(i => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0"><span>${esc(i.name)} · ${esc(i.size)} ×${esc(i.qty)}</span><strong>${fmt((Number(i.price) || 0) * (Number(i.qty) || 0))}</strong></div>`).join('')}
+    </div>
+    <p style="margin:10px 0"><b>Total :</b> ${fmt(o.total)}<br>${deposit > 0 ? `<b>Acompte :</b> ${fmt(deposit)} · <b>Solde :</b> ${fmt(o.remaining)}` : `<b>À payer à la livraison :</b> ${fmt(o.total)}`}</p>
+    <div class="seller-grid">
+      <div class="field"><label>Acompte</label><select class="input" onchange="updateAdminOrder('${id}','deposit_status',this.value)">${options(o.deposit_status || 'pending')}</select></div>
+      <div class="field"><label>Solde / livraison</label><select class="input" onchange="updateAdminOrder('${id}','remaining_status',this.value)">${options(o.remaining_status || 'pending')}</select></div>
+    </div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px">
+      <button class="secondary-btn" onclick="notifyAdminOrder('${id}')">WhatsApp</button>
+      <button class="danger-btn" onclick="deleteAdminOrder('${id}')">Supprimer</button>
+    </div>
+  </div>`;
+}
 function renderSellerOrders(box){
-  box.innerHTML = `<div class="seller-inner"><div class="seller-card"><h3>Commandes</h3>
-    ${state.orders.length ? state.orders.map(o => `<div class="order-row"><div><strong>${esc(o.method)} · ${fmt(o.total)}</strong><span>${esc(o.date)} · ${(o.items || []).reduce((a,b) => a + b.qty,0)} article(s)</span></div><span>Enregistrée</span></div>`).join('') : '<p class="summary-note">Aucune commande pour le moment.</p>'}
-  </div></div>`;
+  box.innerHTML = `<div class="seller-inner">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><h3 style="margin:0">Commandes (${adminOrders.length})</h3><p class="summary-note">Les statuts et coordonnées sont synchronisés avec le serveur.</p></div><button class="secondary-btn" onclick="refreshSellerOrders()">Actualiser</button></div>
+    <p class="summary-note">WhatsApp ouvre une conversation préremplie : envoyez le message manuellement. Une déclaration client ne confirme pas le paiement sans votre vérification.</p>
+    ${adminOrders.length ? adminOrders.map(adminOrderCard).join('') : '<div class="seller-card"><p class="summary-note">Aucune commande pour le moment.</p></div>'}
+  </div>`;
+}
+async function refreshSellerOrders(){
+  try{ await refreshAdminOrders(); renderSeller(); toast('Commandes actualisées'); }
+  catch(e){ toast(e.code === 'unauthorized' ? 'Session expirée, reconnectez-vous' : 'Actualisation impossible'); }
+}
+async function updateAdminOrder(id, field, value){
+  if(!['deposit_status','remaining_status'].includes(field)) return;
+  try{
+    await storeApi('update-order', { id:decodeURIComponent(id), [field]:value }, true);
+    await refreshAdminOrders(); renderSeller(); toast('Statut enregistré');
+  }catch(e){ toast(e.code === 'unauthorized' ? 'Session expirée, reconnectez-vous' : 'Modification impossible'); }
+}
+async function deleteAdminOrder(id){
+  if(!confirm('Supprimer définitivement cette commande ?')) return;
+  try{
+    await storeApi('delete-order', { id:decodeURIComponent(id) }, true);
+    await refreshAdminOrders(); renderSeller(); toast('Commande supprimée');
+  }catch(e){ toast('Suppression impossible'); }
+}
+function notifyAdminOrder(id){
+  const order = adminOrders.find(o => String(o.id) === String(decodeURIComponent(id)));
+  if(!order) return toast('Commande introuvable');
+  window.open(waLink(state.config.phones.whatsapp, adminOrderText(order)), '_blank', 'noopener');
+  toast('WhatsApp ouvert avec le récapitulatif');
 }
 function bannerInputValue(value){ return typeof value === 'string' && value.startsWith('data:') ? '' : value; }
 function carouselManagerHTML(){
@@ -2617,20 +2866,21 @@ function renderSellerData(box){
     </div>` : ''}
     <div class="seller-card">
       <h3>Sécurité</h3>
-      ${defaultCreds ? `<div class="notice notice-warning"><b>Identifiants par défaut actifs.</b> Changez immédiatement l’identifiant et le mot de passe : n’importe qui connaissant « admin / admin1234 » peut ouvrir l’espace vendeur.</div>` : ''}
+      ${defaultCreds ? `<div class="notice notice-warning"><b>Identifiants par défaut actifs.</b> Changez immédiatement l’identifiant et le mot de passe : « admin / admin1234 » est encore valide sur le serveur.</div>` : ''}
+      <div class="notice"><b>Protection serveur active.</b> Le catalogue public est en lecture seule. Les modifications et les identifiants passent par la fonction serveur ; aucun mot de passe admin n’est enregistré dans le navigateur.</div>
       <div class="seller-grid">
-        <div class="field"><label>Identifiant admin</label><input id="adminUsernameInput" class="input" value="${esc(state.config.adminUsername || 'admin')}" autocomplete="username"></div>
-        <div class="field"><label>Mot de passe admin</label><input id="adminPasswordInput" type="password" class="input" value="${esc(state.config.adminPassword || 'admin1234')}" autocomplete="new-password"></div>
+        <div class="field"><label>Nouvel identifiant admin</label><input id="adminUsernameInput" class="input" value="" placeholder="Identifiant" autocomplete="username"></div>
+        <div class="field"><label>Nouveau mot de passe admin</label><input id="adminPasswordInput" type="password" class="input" value="" placeholder="6 caractères minimum" autocomplete="new-password"></div>
       </div>
       <button class="primary-btn" style="margin-top:10px" onclick="saveAdminCredentials()">Enregistrer les identifiants</button>
-      <div class="help-text">Accès discret : index.html#admin ou Ctrl+Shift+A. Les identifiants sont conservés <b>sur cet appareil</b> (jamais envoyés à Supabase). L’espace vendeur repose sur une vérification locale : pour une protection réelle, configurez des politiques RLS Supabase et une authentification côté serveur.</div>
+      <div class="help-text">Les identifiants sont hachés et stockés sur Supabase, pas sur cet appareil. Après modification, ils sont valables sur tous les navigateurs et téléphones ; l’ancien identifiant et l’ancien mot de passe ne fonctionnent plus. La session admin expire après 12 heures.</div>
     </div>
     <div class="stats-grid">
-      ${[['Articles',state.products.length],['Catégories',state.categories.length],['Favoris',state.favorites.length],['Commandes',state.orders.length]].map(([l,v]) => `<div class="stat"><strong>${v}</strong><span>${l}</span></div>`).join('')}
+      ${[['Articles',state.products.length],['Catégories',state.categories.length],['Favoris',state.favorites.length],['Commandes',adminOrders.length]].map(([l,v]) => `<div class="stat"><strong>${v}</strong><span>${l}</span></div>`).join('')}
     </div>
     <div class="seller-card">
       <h3>Sauvegarde automatique & transfert</h3>
-      <p class="summary-note">Vos modifications sont synchronisées automatiquement en ligne via Supabase et mises en cache dans ce navigateur (<b>${size} Ko</b>).</p>
+      <p class="summary-note">Le catalogue est synchronisé via la fonction serveur et mis en cache dans ce navigateur (<b>${size} Ko</b>). Les commandes sont conservées séparément dans la table serveur.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="secondary-btn" onclick="syncToSupabase(true)">☁ Synchroniser maintenant</button>
         <button class="primary-btn" onclick="exportJSON()">⬇ Exporter les données (JSON)</button>
@@ -2657,11 +2907,11 @@ function importJSON(input){
       const parsed = JSON.parse(reader.result);
       if(!parsed || typeof parsed !== 'object') throw new Error();
       if(parsed.config && typeof parsed.config === 'object'){ delete parsed.config.adminUsername; delete parsed.config.adminPassword; }
-      applyIncomingState(parsed);
+      applyIncomingState(parsed, true);
       applyAccentColor(state.config.accentColor || '');
       activeCat = 'all'; editingProductId = null; productDraft = null;
       const b64 = countBase64Images();
-      if(b64 > 0 && supabaseClient && supabaseClient.storage){
+      if(b64 > 0 && getAdminToken()){
         toast(`Optimisation de ${b64} image(s) avant envoi…`);
         await migrateImagesToStorageSilent();
       }
@@ -2686,7 +2936,7 @@ async function migrateImagesToStorageSilent(){
       }
     }
   }
-  for(const k of ['heroImage','bannerTwoImage','logoImage','introBgImage','introTextImage']){
+  for(const k of ['heroImage','bannerTwoImage','logoImage','introBackgroundImage','introBgImage','introTextImage']){
     if(isDataImage(state.config?.[k])) state.config[k] = await uploadDataUrlToStorage(state.config[k], 'config');
   }
   if(Array.isArray(state.config?.editorialImages)){
@@ -2706,7 +2956,7 @@ function resetDemo(){
   if(!confirm('Réinitialiser toutes les données avec la démo AHMED STORE ?')) return;
   state = clone(DEFAULT_STATE); activeCat = 'all'; editingProductId = null; productDraft = null;
   applyAccentColor('');
-  saveCredentials();
+  purgeLegacyCredentials();
   save(true); renderSeller(); toast('Démo réinitialisée');
 }
 async function compressImage(file, maxSide = 1000, quality = .8){
@@ -2742,9 +2992,7 @@ document.addEventListener('click', e => {
 
 function handleAdminRoute(){
   if(!location.href.includes('#admin')) return;
-  let connected = false;
-  try{ connected = sessionStorage.getItem('seller_session') === '1'; }catch(e){}
-  if(connected) openSeller(); else setTimeout(openPin,180);
+  if(getAdminToken()) openSeller(); else setTimeout(openPin,180);
 }
 window.addEventListener('hashchange',handleAdminRoute);
 

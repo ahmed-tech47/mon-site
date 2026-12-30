@@ -9,8 +9,7 @@
 //   update-order      { token, id, deposit_status, ... }           -> statuts paiement (admin)
 //   delete-order      { token, id }                                -> supprime une commande (admin)
 //   save-credentials  { token, username, password }                -> identifiants admin (hachés)
-//   submit-order      { order, validation_source }                 -> brouillon ou commande validée
-//   declare-payment   { id, customerKey, part }                     -> client déclare un paiement
+//   submit-order      { order }                                    -> nouvelle commande à la livraison
 //   upload-image      { token, path, contentType, base64 }         -> envoi d'image via le service role
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -155,19 +154,10 @@ const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const badRequest = (message: string) => Object.assign(new Error(message), { status: 400 });
 
 const STATUSES = ['pending', 'declared', 'confirmed', 'cancelled'];
-const VALIDATION_SOURCES = ['info', 'deposit', 'whatsapp'];
 
 function hasCompleteCustomerInfo(order: Record<string, unknown>) {
   return ['customer_name', 'customer_phone', 'customer_address', 'customer_city']
     .every((key) => str(order[key], 200).length > 0);
-}
-
-function splitForMethod(method: string, total: number) {
-  const m = method.toLowerCase();
-  const isMobileMoney = m.includes('wave') || m.includes('orange');
-  if (!isMobileMoney) return { deposit: 0, remaining: total };
-  const deposit = Math.round(total / 2);
-  return { deposit, remaining: total - deposit };
 }
 
 function genRef() {
@@ -325,25 +315,23 @@ Deno.serve(async (req: Request) => {
       const total = items.reduce((sum: number, item: Record<string, unknown>) => sum + Number(item.price) * Number(item.qty), 0);
       if (!Number.isFinite(total) || total <= 0 || total > 10000000) throw badRequest('invalid_total');
       const methodInput = str(o.method, 60);
-      const method = /wave/i.test(methodInput) ? 'Wave Money'
-        : /orange/i.test(methodInput) ? 'Orange Money'
-        : /whatsapp/i.test(methodInput) ? 'WhatsApp'
-        : 'Paiement à la livraison';
-      const split = splitForMethod(method, total);
-      const validationSource = str(o.validation_source, 30);
-      const hasValidationSource = VALIDATION_SOURCES.includes(validationSource);
-      if (validationSource && !hasValidationSource) throw badRequest('invalid_validation_source');
-      if (hasValidationSource && !hasCompleteCustomerInfo(o)) throw badRequest('customer_info_required');
-      if (validationSource === 'deposit' && split.deposit <= 0) throw badRequest('deposit_required');
-      const validatedAt = hasValidationSource ? new Date().toISOString() : null;
-      const depositStatus = validationSource === 'deposit' ? 'declared' : 'pending';
+      // Les nouvelles commandes sont volontairement limitées au paiement à la
+      // livraison. Les anciennes commandes mobile money restent lisibles par
+      // le vendeur, mais ne peuvent plus être créées depuis le site public.
+      if (/wave|orange/i.test(methodInput)) throw badRequest('payment_method_unavailable');
+      const method = 'Paiement à la livraison';
+      const split = { deposit: 0, remaining: total };
+      const validationSource = str(o.validation_source, 30) || 'info';
+      if (validationSource !== 'info') throw badRequest('invalid_validation_source');
+      if (!hasCompleteCustomerInfo(o)) throw badRequest('customer_info_required');
+      const validatedAt = new Date().toISOString();
+      const depositStatus = 'pending';
       const id = crypto.randomUUID();
       const ref = genRef();
-      const customerKey = hex(crypto.getRandomValues(new Uint8Array(32)));
       await restPost('orders', {
         id,
         ref,
-        customer_key: customerKey,
+        customer_key: null,
         created_at: new Date().toISOString(),
         customer_name: str(o.customer_name, 120),
         customer_phone: str(o.customer_phone, 40),
@@ -355,59 +343,16 @@ Deno.serve(async (req: Request) => {
         remaining: split.remaining,
         method,
         deposit_status: depositStatus,
-        deposit_declared_at: depositStatus === 'declared' ? validatedAt : null,
+        deposit_declared_at: null,
         remaining_status: 'pending',
         validated_at: validatedAt,
-        validation_source: hasValidationSource ? validationSource : null,
+        validation_source: validationSource,
       }, 'return=minimal');
       return cors(200, {
-        ok: true, id, ref, customerKey, items, total,
+        ok: true, id, ref, items, total,
         deposit: split.deposit, remaining: split.remaining, method,
-        validatedAt, validationSource: hasValidationSource ? validationSource : null,
+        validatedAt, validationSource,
         depositStatus, remainingStatus: 'pending',
-      });
-    }
-
-    if (action === 'declare-payment') {
-      const id = str(body.id, 60);
-      const customerKey = str(body.customerKey, 128);
-      if (!id || !customerKey) throw badRequest('missing_order_key');
-      const rows = await restGet('orders', 'select=id,customer_key,customer_name,customer_phone,customer_address,customer_city,validated_at,validation_source,deposit,deposit_status,remaining_status&id=eq.' + encodeURIComponent(id) + '&limit=1');
-      const order = Array.isArray(rows) ? rows[0] : null;
-      if (!order || !order.customer_key || !safeEqual(order.customer_key, customerKey)) {
-        return cors(403, { ok: false, error: 'invalid_order_key' });
-      }
-      const part = body.part === 'remaining' ? 'remaining' : 'deposit';
-      if (part === 'deposit' && ['confirmed', 'cancelled'].includes(String(order.deposit_status))) {
-        return cors(409, { ok: false, error: 'payment_already_closed' });
-      }
-      if (part === 'remaining' && !order.validated_at) {
-        return cors(409, { ok: false, error: 'order_not_validated' });
-      }
-      if (part === 'remaining' && String(order.deposit_status) !== 'confirmed' && Number(order.deposit) > 0) {
-        return cors(409, { ok: false, error: 'deposit_not_confirmed' });
-      }
-      if (part === 'deposit' && !hasCompleteCustomerInfo(order)) {
-        return cors(400, { ok: false, error: 'customer_info_required' });
-      }
-      const now = new Date().toISOString();
-      const patch: Record<string, unknown> = part === 'deposit'
-        ? { deposit_status: 'declared', deposit_declared_at: now }
-        : { remaining_status: 'declared', remaining_declared_at: now };
-      // Une déclaration d'acompte complète aussi la validation d'une ancienne
-      // commande créée avant l'ajout du champ validated_at.
-      if (part === 'deposit') {
-        patch.validated_at = order.validated_at || now;
-        patch.validation_source = order.validation_source || 'deposit';
-      }
-      const updated = await restPatch('orders', 'id=eq.' + encodeURIComponent(id) + '&customer_key=eq.' + encodeURIComponent(customerKey), patch);
-      if (!Array.isArray(updated) || !updated.length) return cors(404, { ok: false, error: 'order_not_found' });
-      return cors(200, {
-        ok: true,
-        validatedAt: patch.validated_at || order.validated_at || null,
-        validationSource: patch.validation_source || order.validation_source || null,
-        depositStatus: part === 'deposit' ? 'declared' : order.deposit_status,
-        remainingStatus: part === 'remaining' ? 'declared' : order.remaining_status,
       });
     }
 

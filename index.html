@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#E11D2E">
-<meta name="description" content="AHMED STORE — boutique en ligne. Chaussures, vêtements, accessoires et cadeaux, livraison partout au Sénégal. Paiement Wave, Orange Money ou à la livraison.">
+<meta name="description" content="AHMED STORE — boutique en ligne. Chaussures, vêtements, accessoires et cadeaux, livraison partout au Sénégal. Paiement à la livraison à la réception.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AHMED STORE">
 <meta property="og:title" content="AHMED STORE — Boutique">
-<meta property="og:description" content="Chaussures, vêtements, accessoires et cadeaux. Livraison partout au Sénégal. Paiement Wave, Orange Money ou à la livraison.">
+<meta property="og:description" content="Chaussures, vêtements, accessoires et cadeaux. Livraison partout au Sénégal. Paiement à la livraison à la réception.">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="AHMED STORE — Boutique">
 <meta name="twitter:description" content="Chaussures, vêtements, accessoires et cadeaux. Livraison partout au Sénégal.">
@@ -819,8 +819,6 @@ const ICONS = {
 const icon = name => ICONS[name] || '';
 
 const PAYMENT_IMAGE_FALLBACK = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#F1F3F5"/><rect x="14" y="20" width="36" height="24" rx="4" fill="#D5DAE4"/><circle cx="32" cy="32" r="7" fill="#F1F3F5"/><path d="M32 27v10M28 30h8M28 34h8" stroke="#8A94A3" stroke-width="2" stroke-linecap="round"/></svg>');
-const WAVE_LOGO_DEFAULT = './wave-logo.png';
-const ORANGE_LOGO_DEFAULT = './om-logo.png';
 const DELIVERY_VISUAL = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
   <rect x="18" y="38" width="84" height="54" rx="10" fill="#F1F3F5" stroke="#17202A" stroke-width="4"/>
   <circle cx="60" cy="65" r="16" fill="#fff" stroke="#17202A" stroke-width="4"/>
@@ -828,9 +826,7 @@ const DELIVERY_VISUAL = `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/200
   <circle cx="28" cy="27" r="9" fill="#fff" stroke="#17202A" stroke-width="4"/><circle cx="92" cy="27" r="9" fill="#fff" stroke="#17202A" stroke-width="4"/>
 </svg>`;
 
-function paymentVisual(id){
-  if(id === 'wave') return `<img src="${esc(state.config.waveLogo || WAVE_LOGO_DEFAULT)}" alt="Wave Money" onerror="this.onerror=null;this.src='${PAYMENT_IMAGE_FALLBACK}'">`;
-  if(id === 'orange') return `<img src="${esc(state.config.orangeLogo || ORANGE_LOGO_DEFAULT)}" alt="Orange Money" onerror="this.onerror=null;this.src='${PAYMENT_IMAGE_FALLBACK}'">`;
+function paymentVisual(){
   if(state.config.deliveryLogo) return `<img src="${esc(state.config.deliveryLogo)}" alt="Paiement à la livraison" onerror="this.onerror=null;this.src='${PAYMENT_IMAGE_FALLBACK}'">`;
   return DELIVERY_VISUAL;
 }
@@ -839,13 +835,13 @@ const DEFAULT_STATE = {
   config:{
     shopName:'AHMED STORE',
     logoType:'text', logoText:'AS', logoImage:'',
-    waveLogo:'./wave-logo.png', orangeLogo:'./om-logo.png', deliveryLogo:'', accentColor:'', introEnabled:false,
+    deliveryLogo:'', accentColor:'', introEnabled:false,
     introBackgroundImage:INTRO_BG_DEFAULT, introTextImage:INTRO_TEXT_DEFAULT,
     introTitle:'', introFont:'moderne', introItalic:false, introTextMode:'image', introTextColor:'',
     introShadow:'doux', introShadowIntensity:.08, introShadowColor:'#17202A',
     slogan:'SHOP SMART, SHOP QUALITY',
     marqueeText:'SHOP SMART, SHOP QUALITY  •  LIVRAISON PARTOUT AU SENEGAL  •  +221 78 362 08 98 / 76 943 58 24',
-    phones:{banner:'+221 78 362 08 98 / 76 943 58 24',whatsapp:'+221 78 362 08 98',wave:'+221 78 362 08 98',orangeMoney:'783620898',waveMessage:'Veuillez payer AHMED STORE🛍️ avec Wave en cliquant sur ce lien https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/',waveLink:'https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/',orangeMoneyLink:''},
+    phones:{banner:'+221 78 362 08 98 / 76 943 58 24',whatsapp:'+221 78 362 08 98'},
     snapchat:'https://www.snapchat.com/add/ahmedstore',
     social:{facebook:'https://www.facebook.com/',x:'https://x.com/',pinterest:'https://www.pinterest.com/',linkedin:'https://www.linkedin.com/',telegram:'https://t.me/'},
     heroTitle:'OFFREZ UN CADEAU QUI FAIT PLAISIR',
@@ -861,7 +857,7 @@ const DEFAULT_STATE = {
     legal:{
       copyright:'© {year} {shop} — Tous droits réservés',
       cgvTitle:'Conditions générales de vente',
-      cgvText:"Commandes : les articles sont réservés selon disponibilité. Wave Money et Orange Money : 50 % à la commande et 50 % à la livraison. Paiement à la livraison : total à la réception. Livraison : partout au Sénégal, délai confirmé par WhatsApp. Retours : contacter la boutique avant tout retour.",
+      cgvText:"Commandes : les articles sont réservés selon disponibilité. Paiement à la livraison : le montant total est payé à la réception. Livraison : partout au Sénégal, délai confirmé par WhatsApp. Retours : contacter la boutique avant tout retour.",
       privacyTitle:'Confidentialité',
       privacyText:"Les coordonnées saisies dans le Compte sont enregistrées localement sur cet appareil et transmises à la boutique via la fonction sécurisée pour traiter la commande. Le récapitulatif peut aussi être envoyé par WhatsApp. Les identifiants administrateur ne sont jamais stockés dans le navigateur."
     }
@@ -880,10 +876,9 @@ const DEFAULT_STATE = {
 };
 
 let state, activeCat = 'all', photoIdx = {}, modalProductId = null, modalSize = 'Unique';
-let adminOrders = [], currentOrder = null, currentOrderDestination = '', checkoutInProgress = false, validationInProgress = false;
+let adminOrders = [], currentOrder = null, checkoutInProgress = false, validationInProgress = false;
 let editingProductId = null, productDraft = null, sellerCurrentTab = 'config';
-let paymentMethod = 'delivery';
-let directProductId = null, directSize = 'Unique', directPaymentMethod = 'delivery';
+let directProductId = null, directSize = 'Unique';
 let editorialIndex = 0, editorialTimer = null;
 let suppressPhotoClick = false;
 let toastTimer;
@@ -922,14 +917,6 @@ function mergeDefaults(base, incoming){
   return incoming === undefined ? base : incoming;
 }
 
-function normalizePaymentDefaults(){
-  const p = state.config.phones;
-  const previousWaveMessage = 'Veuillez payer AHMED STORE🛍️ avec Wave en cliquant sur ce lien https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/';
-  const previousWaveMessageWithoutEmoji = 'Veuillez payer AHMED STORE avec Wave en cliquant sur ce lien https://pay.wave.com/m/M_sn_hT2MzOFwdqzj/c/sn/';
-  if(!p.waveMessage || p.waveMessage === previousWaveMessage || p.waveMessage === previousWaveMessageWithoutEmoji) p.waveMessage = DEFAULT_STATE.config.phones.waveMessage;
-  if(!p.waveLink) p.waveLink = DEFAULT_STATE.config.phones.waveLink;
-  if(p.orangeMoney === '+221 76 943 58 24') p.orangeMoney = DEFAULT_STATE.config.phones.orangeMoney;
-}
 function restoreMissingProductPhotos(){
   state.products.forEach(p => {
     if(!Array.isArray(p.images)) p.images = [];
@@ -964,7 +951,6 @@ function applyIncomingState(incoming, allowOrders = false){
   state.config.phones = mergeDefaults(clone(DEFAULT_STATE.config.phones), state.config.phones || {});
   state.config.social = mergeDefaults(clone(DEFAULT_STATE.config.social), state.config.social || {});
   state.config.legal = mergeDefaults(clone(DEFAULT_STATE.config.legal), state.config.legal || {});
-  normalizePaymentDefaults();
   state.customer = mergeDefaults(clone(DEFAULT_STATE.customer), localCustomer.name || localCustomer.phone || localCustomer.address ? localCustomer : (state.customer || {}));
   ['products','categories','favorites','cart','orders'].forEach(k => { if(!Array.isArray(state[k])) state[k] = []; });
   if(localFavs.length && !state.favorites.length) state.favorites = localFavs;
@@ -976,7 +962,6 @@ function applyIncomingState(incoming, allowOrders = false){
 }
 function load(){
   state = clone(DEFAULT_STATE);
-  normalizePaymentDefaults();
   restoreMissingProductPhotos();
   state.search = '';
   purgeLegacyCredentials();
@@ -1787,10 +1772,6 @@ function changeQty(key, d){
 }
 function removeCart(key){ state.cart = state.cart.filter(i => i.key !== key); save(false); }
 function cartTotal(){ return state.cart.reduce((s,i) => { const p = state.products.find(x => x.id === i.productId); return s + (p ? p.price * i.qty : 0); }, 0); }
-function paymentNumber(method){
-  const p = state.config.phones;
-  return method === 'Wave' ? p.wave : method === 'Orange Money' ? p.orangeMoney : p.whatsapp;
-}
 function isMobileMoneyMethod(method){ return /wave|orange/i.test(String(method || '')); }
 function depositAmount(method, total){ return isMobileMoneyMethod(method) ? Math.round((Number(total) || 0) / 2) : 0; }
 function isOrderValidated(order){
@@ -1838,144 +1819,95 @@ function adminOrderText(o){
   if(o.customer_address || o.customer_city) txt += `📍 ${[o.customer_address,o.customer_city].filter(Boolean).join(', ')}\n`;
   return txt;
 }
-function paymentUrlForOrder(order){
-  const txt = orderText(order.method, order);
-  if(order.method === 'Wave Money') return paymentDestination('Wave', paymentNumber('Wave'), txt);
-  if(order.method === 'Orange Money') return paymentDestination('Orange Money', paymentNumber('Orange Money'), txt);
-  return waLink(state.config.phones.whatsapp, txt);
-}
 function openOrderWhatsApp(order = currentOrder){
-  if(!order) return;
-  const draft = !isOrderValidated(order);
-  if(draft) order.whatsappOpened = true;
+  if(!order || !isOrderValidated(order)) return toast('Confirmez la commande avant d’envoyer le récapitulatif');
   const details = order.customer ? orderText(order.method, order) : adminOrderText(order);
-  const status = Number(order.deposit) > 0 ? `\nStatut acompte : ${paymentStatusLabel(order.deposit_status)}` : '';
-  const declared = order.deposit_status === 'declared' || order.remaining_status === 'declared';
-  const message = `${declared ? '✅ *Paiement déclaré*' : draft ? '🛍️ *Brouillon de commande*' : '🛍️ *Nouvelle commande*'} — ${state.config.shopName}\n${details}${status}`;
+  const message = `🛍️ *Nouvelle commande* — ${state.config.shopName}\n${details}`;
   window.open(waLink(state.config.phones.whatsapp, message), '_blank', 'noopener');
-  if(draft) toast('Envoyez le message dans WhatsApp, puis confirmez son envoi ci-dessous.');
+  toast('WhatsApp ouvert. Envoyez le message manuellement.');
 }
-function showOrderConfirmation(order, destination = ''){
+function showOrderConfirmation(order){
   currentOrder = order;
-  currentOrderDestination = destination || paymentUrlForOrder(order);
   const validated = isOrderValidated(order);
-  const deposit = Number(order.deposit) || 0;
-  const depositStatus = order.deposit_status || 'pending';
-  const remainingStatus = order.remaining_status || 'pending';
-  const canDeclareDeposit = validated && deposit > 0 && depositStatus === 'pending' && !!order.customerKey;
-  const canDeclareRemaining = validated && remainingStatus === 'pending' && !!order.customerKey
-    && (deposit > 0 ? depositStatus === 'confirmed' : true);
-  const paymentLabel = /wave|orange/i.test(order.method) ? 'Ouvrir le paiement' : 'Ouvrir WhatsApp';
-  document.getElementById('legalTitle').textContent = validated ? 'Commande enregistrée' : 'Brouillon à valider';
-  const notice = validated
-    ? `<div class="notice notice-success"><b>Commande ${esc(order.ref || order.id)} enregistrée.</b><br>Le vendeur la voit dans son espace vendeur.</div>`
-    : `<div class="notice notice-warning"><b>Brouillon local — pas encore transmis.</b><br>Aucune commande n’apparaît dans l’espace vendeur tant que vous ne la validez pas.</div>`;
-  const note = validated
-    ? 'Une déclaration indique au vendeur que vous avez payé, mais ne remplace pas sa vérification du reçu Wave ou Orange Money.'
-    : 'Vérifiez vos coordonnées. Vous pouvez valider les informations, déclarer l’acompte ou confirmer l’envoi du message WhatsApp.';
-  document.getElementById('legalBody').innerHTML = `
-    ${notice}
-    <p><b>Total :</b> ${fmt(order.total)}<br><b>Mode :</b> ${esc(order.method)}</p>
-    ${deposit > 0 ? `<p><b>Acompte (50 %) :</b> ${fmt(deposit)}<br><b>Statut :</b> ${paymentStatusLabel(depositStatus)}<br><b>Solde à la livraison :</b> ${fmt(order.remaining)}<br><b>Statut du solde :</b> ${paymentStatusLabel(remainingStatus)}</p>` : `<p><b>À payer à la livraison :</b> ${fmt(order.total)}</p>`}
-    <p class="summary-note">${note}</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-      ${!validated ? `
-        <button class="primary-btn" onclick="validateDraftOrder('info')">Valider mes informations</button>
-        ${deposit > 0 ? `<button class="primary-btn" onclick="validateDraftOrder('deposit')">J’ai payé l’acompte</button>` : ''}
-        <button class="secondary-btn" onclick="openOrderWhatsApp()">Ouvrir WhatsApp</button>
-        <button class="secondary-btn" onclick="validateDraftOrder('whatsapp')">J’ai envoyé le message WhatsApp</button>
-      ` : `
-        ${canDeclareDeposit ? `<button class="primary-btn" onclick="declareOrderPayment('deposit')">J’ai payé l’acompte</button>` : ''}
-        ${canDeclareRemaining ? `<button class="primary-btn" onclick="declareOrderPayment('remaining')">${deposit > 0 ? 'J’ai payé le solde' : 'J’ai payé à la livraison'}</button>` : ''}
+  document.getElementById('legalTitle').textContent = validated ? 'Commande enregistrée' : 'Confirmer votre commande';
+  if(!validated){
+    document.getElementById('legalBody').innerHTML = `
+      <div class="notice"><b>Vérifiez votre commande.</b><br>Le paiement se fait à la livraison.</div>
+      <p><b>Total :</b> ${fmt(order.total)}<br><b>Mode :</b> Paiement à la livraison</p>
+      <p class="summary-note">Vérifiez vos coordonnées dans Mon compte, puis confirmez la commande.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="primary-btn" onclick="confirmPendingOrder()">Confirmer la commande</button>
+        <button class="secondary-btn" onclick="closeLegal()">Annuler</button>
+      </div>`;
+  }else{
+    const deposit = Number(order.deposit) || 0;
+    const legacyPayment = deposit > 0 || /wave|orange/i.test(String(order.method || ''));
+    const amount = deposit > 0
+      ? `<p><b>Acompte :</b> ${fmt(deposit)}<br><b>Solde à la livraison :</b> ${fmt(order.remaining)}</p>`
+      : `<p><b>À payer à la livraison :</b> ${fmt(order.total)}</p>`;
+    const note = legacyPayment ? 'Le vendeur gère le suivi de ce paiement.' : 'Le montant total sera à payer à la réception.';
+    document.getElementById('legalBody').innerHTML = `
+      <div class="notice notice-success"><b>Commande ${esc(order.ref || order.id)} enregistrée.</b><br>Le vendeur peut maintenant la consulter.</div>
+      <p><b>Total :</b> ${fmt(order.total)}<br><b>Mode :</b> ${esc(order.method || 'Paiement à la livraison')}</p>
+      ${amount}
+      <p class="summary-note">${note} Vous pouvez envoyer le récapitulatif au vendeur sur WhatsApp.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
         <button class="secondary-btn" onclick="openOrderWhatsApp()">Envoyer la notification WhatsApp</button>
-      `}
-      <a class="secondary-btn" href="${esc(currentOrderDestination)}" target="_blank" rel="noopener">${paymentLabel}</a>
-    </div>`;
+      </div>`;
+  }
   document.getElementById('legalOverlay').classList.add('open');
 }
-async function declareOrderPayment(part = 'deposit'){
-  const order = currentOrder;
-  if(!order) return;
-  if(!isOrderValidated(order)){
-    if(part === 'deposit') return validateDraftOrder('deposit');
-    return toast('Validez d’abord la commande avant de déclarer le solde');
-  }
-  if(!order.id || !order.customerKey) return toast('Clé de commande introuvable — refaites la commande');
-  try{
-    const result = await storeApi('declare-payment', { id:order.id, customerKey:order.customerKey, part });
-    const statusKey = part === 'remaining' ? 'remaining_status' : 'deposit_status';
-    const dateKey = part === 'remaining' ? 'remaining_declared_at' : 'deposit_declared_at';
-    order[statusKey] = 'declared'; order[dateKey] = new Date().toISOString();
-    if(result.validatedAt) order.validated_at = result.validatedAt;
-    if(result.validationSource) order.validation_source = result.validationSource;
-    const local = state.orders.find(o => o.id === order.id);
-    if(local) Object.assign(local, {
-      [statusKey]:'declared', [dateKey]:order[dateKey],
-      validated_at:order.validated_at, validation_source:order.validation_source
-    });
-    writeLocalCache(); renderAccount(); showOrderConfirmation(order, currentOrderDestination);
-    toast('Paiement déclaré au vendeur');
-    openOrderWhatsApp(order);
-  }catch(e){
-    if(e.code === 'customer_info_required'){
-      closeLegal(); go('account'); return toast('Complétez vos coordonnées avant de déclarer le paiement');
-    }
-    toast(e.code === 'invalid_order_key' ? 'Cette commande ne peut plus être déclarée' : 'Déclaration impossible — réessayez');
-  }
-}
-function createOrderDraft(items, method, direct = false){
+function createPendingOrder(items, direct = false){
   const cu = { ...(state.customer || {}) };
   const safeItems = items.map(i => {
     const p = state.products.find(x => x.id === i.productId);
     return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0) };
   });
   const total = safeItems.reduce((sum, i) => sum + Number(i.price || 0) * (Number(i.qty) || 1), 0);
-  const deposit = depositAmount(method, total);
   return {
-    id:'draft-' + Date.now() + '-' + Math.random().toString(36).slice(2,8), ref:'Brouillon', customerKey:'',
-    date:new Date().toISOString(), items:safeItems, total, deposit, remaining:total - deposit, method,
-    deposit_status:'pending', remaining_status:'pending', customer:cu, direct,
-    draft:true, validated_at:null, validation_source:null
+    id:'pending-' + Date.now() + '-' + Math.random().toString(36).slice(2,8), ref:'',
+    date:new Date().toISOString(), items:safeItems, total, deposit:0, remaining:total,
+    method:'Paiement à la livraison', deposit_status:'pending', remaining_status:'pending',
+    customer:cu, direct, draft:true, validated_at:null, validation_source:null
   };
 }
-async function validateDraftOrder(source){
-  const draft = currentOrder;
-  if(!draft || isOrderValidated(draft) || validationInProgress) return;
-  if(!['info','deposit','whatsapp'].includes(source)) return;
-  if(source === 'whatsapp' && !draft.whatsappOpened) return toast('Ouvrez WhatsApp et envoyez le message avant de confirmer');
+async function confirmPendingOrder(){
+  const pending = currentOrder;
+  if(!pending || isOrderValidated(pending) || validationInProgress) return;
   if(!customerInfoComplete()){
     closeLegal(); go('account');
-    return toast('Complétez nom, téléphone, adresse et ville avant de valider');
+    return toast('Complétez vos coordonnées dans Mon compte avant de confirmer');
   }
-  if(source === 'deposit' && !isMobileMoneyMethod(draft.method)) return toast('L’acompte concerne Wave ou Orange Money');
   validationInProgress = true;
   try{
-    const order = await submitCustomerOrder(draft.items, draft.method, draft.direct, source);
-    if(!order.direct && state.cart.length){ state.cart = []; save(false); }
+    const order = await submitCustomerOrder(pending.items, pending.direct);
+    if(!order.direct && state.cart.length){
+      state.cart = [];
+      writeLocalCache();
+      renderClient();
+    }
     closeDirectOrder();
     currentOrder = order;
-    showOrderConfirmation(order, paymentUrlForOrder(order));
-    toast(source === 'deposit' ? 'Commande validée et acompte déclaré au vendeur' : 'Commande validée et transmise au vendeur');
+    showOrderConfirmation(order);
+    toast('Commande envoyée au vendeur');
   }catch(e){
-    console.error('Validation impossible:', e);
+    console.error('Commande impossible:', e);
     if(e.code === 'customer_info_required'){
-      closeLegal(); go('account'); toast('Complétez vos coordonnées avant de valider');
+      closeLegal(); go('account'); toast('Complétez vos coordonnées dans Mon compte avant de confirmer');
+    }else if(e.code === 'payment_method_unavailable'){
+      toast('Ce mode de paiement n’est plus disponible. Choisissez le paiement à la livraison');
     }else{
-      toast(e.code === 'network_error' ? 'Connexion impossible — le brouillon est conservé' : 'Validation impossible — réessayez');
+      toast(e.code === 'network_error' ? 'Connexion impossible — votre panier est conservé' : 'Commande impossible — réessayez');
     }
   }finally{ validationInProgress = false; }
 }
-async function submitCustomerOrder(items, method, direct = false, validationSource = 'info'){
+async function submitCustomerOrder(items, direct = false){
   const cu = state.customer || {};
-  if(!['info','deposit','whatsapp'].includes(validationSource)) throw new Error('invalid_validation_source');
   if(!customerInfoComplete(cu)){
     const error = new Error('customer_info_required'); error.code = 'customer_info_required'; throw error;
   }
-  if(validationSource === 'deposit' && !isMobileMoneyMethod(method)){
-    const error = new Error('deposit_required'); error.code = 'deposit_required'; throw error;
-  }
   const result = await storeApi('submit-order', { order:{
-    items, method, validation_source:validationSource,
+    items, method:'Paiement à la livraison', validation_source:'info',
     customer_name:cu.name || '', customer_phone:cu.phone || '',
     customer_address:cu.address || '', customer_city:cu.city || ''
   } });
@@ -1984,23 +1916,19 @@ async function submitCustomerOrder(items, method, direct = false, validationSour
     return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0) };
   });
   const order = {
-    id:result.id, ref:result.ref, customerKey:result.customerKey,
+    id:result.id, ref:result.ref,
     date:new Date().toISOString(), items:safeItems,
-    total:result.total, deposit:result.deposit, remaining:result.remaining, method:result.method,
-    deposit_status:result.depositStatus || (validationSource === 'deposit' ? 'declared' : 'pending'),
-    remaining_status:result.remainingStatus || 'pending',
+    total:result.total, deposit:result.deposit || 0, remaining:result.remaining ?? result.total,
+    method:result.method || 'Paiement à la livraison',
+    deposit_status:'pending', remaining_status:result.remainingStatus || 'pending',
     validated_at:result.validatedAt || new Date().toISOString(),
-    validation_source:result.validationSource || validationSource,
+    validation_source:result.validationSource || 'info',
     customer:{ name:cu.name || '', phone:cu.phone || '', address:cu.address || '', city:cu.city || '' },
     direct, draft:false
   };
   state.orders.unshift(order);
   writeLocalCache(); renderAccount();
   return order;
-}
-function openPaymentForOrder(order){
-  currentOrderDestination = paymentUrlForOrder(order);
-  showOrderConfirmation(order, currentOrderDestination);
 }
 function renderCart(){
   const el = document.getElementById('view-cart');
@@ -2009,8 +1937,6 @@ function renderCart(){
     return;
   }
   const total = cartTotal();
-  const selectedMethod = paymentMethod === 'wave' ? 'Wave Money' : paymentMethod === 'orange' ? 'Orange Money' : 'Paiement à la livraison';
-  const selectedDeposit = depositAmount(selectedMethod, total);
   const items = state.cart.map(i => {
     const p = state.products.find(x => x.id === i.productId); if(!p) return '';
     const img = (p.images || [])[0] || FALLBACK_IMG;
@@ -2036,37 +1962,19 @@ function renderCart(){
       <div>${items}</div>
       <div class="summary-card">
         <div class="summary-row"><span>Total de la commande</span><span class="summary-total">${fmt(total)}</span></div>
-        <div class="summary-row"><span>Acompte à la commande</span><strong>${fmt(selectedDeposit)}</strong></div>
-        <div class="summary-row"><span>Solde à la livraison</span><strong>${fmt(total - selectedDeposit)}</strong></div>
+        <div class="summary-row"><span>À payer à la livraison</span><strong>${fmt(total)}</strong></div>
         <div class="payment-section">
-          <div class="payment-heading"><h3>Paiement</h3><span>Total exact : <b>${fmt(total)}</b></span></div>
-          <div class="payment-options" role="radiogroup" aria-label="Mode de paiement">
-            ${paymentCard('delivery','Paiement à la livraison','', '', cartTotal())}
-            ${paymentCard('wave','Wave Money','wave', paymentNumber('Wave'), cartTotal())}
-            ${paymentCard('orange','Orange Money','orange', paymentNumber('Orange Money'), cartTotal())}
-          </div>
-          <div class="wave-direct">
-            <div class="wave-direct-title">Paiement Wave direct</div>
-            <a class="wave-direct-link" href="${esc(safeUrl(getWaveLink()))}" target="_blank" rel="noopener">Ouvrir le lien Wave</a>
-            <div class="wave-copy-actions">
-              <button class="secondary-btn" onclick="copyWaveMessage()">Copier le message</button>
-              <button class="secondary-btn" onclick="copyWaveLink()">Copier le lien</button>
-            </div>
-            <p class="wave-message">${esc(getWaveMessage())}</p>
+          <div class="payment-heading"><h3>Paiement</h3><span>À la réception</span></div>
+          <div class="payment-card delivery selected" style="cursor:default">
+            <span class="radio-dot"></span>
+            <span class="payment-copy"><span class="payment-name">Paiement à la livraison</span><span class="payment-desc">Le montant total est payé à la réception</span><span class="payment-amount">${fmt(total)}</span></span>
+            <span class="payment-visual">${paymentVisual()}</span>
           </div>
           <div class="checkout-bottom-bar">
             <span>Total<strong>${fmt(total)}</strong></span>
-            <button class="primary-btn" onclick="confirmCheckout()">COMMANDER</button>
+            <button class="primary-btn" onclick="checkout()">COMMANDER</button>
           </div>
-          <p class="summary-note">Wave et Orange Money : 50 % à la commande et 50 % à la livraison. La commande ne sera transmise au vendeur qu’après votre validation.</p>
-        </div>
-        <div class="contact-payment-panel">
-          <h3>Contact & paiement</h3>
-          <button class="whatsapp-order-btn" onclick="checkout('WhatsApp','Commande WhatsApp')">Commander sur WhatsApp</button>
-          <div class="orange-copy-card">
-            <div><span>Orange Money</span><strong>${esc(paymentNumber('Orange Money'))}</strong></div>
-            <button class="secondary-btn" onclick="copyPhone(paymentNumber('Orange Money'),'Orange Money')">Copier</button>
-          </div>
+          <p class="summary-note">Vous paierez ${fmt(total)} à la livraison. Après confirmation, vous pourrez envoyer le récapitulatif au vendeur sur WhatsApp.</p>
         </div>
       </div>
     </div>`;
@@ -2083,59 +1991,18 @@ function copyText(text, label){
   }
 }
 function copyPhone(num, label){ copyText(num, label); }
-function getWaveMessage(){ return state.config.phones.waveMessage || DEFAULT_STATE.config.phones.waveMessage; }
-function getWaveLink(){ return state.config.phones.waveLink || DEFAULT_STATE.config.phones.waveLink; }
-function copyWaveMessage(){ copyText(getWaveMessage(),'Message Wave'); }
-function copyWaveLink(){ copyText(getWaveLink(),'Lien Wave'); }
-function paymentCard(id, label, iconName, number, amount, context = 'cart'){
-  const selected = context === 'direct' ? directPaymentMethod === id : paymentMethod === id;
-  const mobile = id === 'wave' || id === 'orange';
-  const deposit = mobile ? depositAmount(id === 'wave' ? 'Wave Money' : 'Orange Money', amount) : 0;
-  const descriptions = {wave:'50 % à la commande · 50 % à la livraison',orange:'50 % à la commande · 50 % à la livraison',delivery:'Paiement comptant à la réception'};
-  const note = id === 'delivery' ? 'À la réception' : mobile ? `Solde ${fmt(amount - deposit)} · ${number}` : number;
-  const amountLabel = mobile ? `Acompte ${fmt(deposit)}` : fmt(amount);
-  const waveMessage = id === 'wave' ? `<span class="payment-wave-message">${esc(getWaveMessage())}</span>` : '';
-  const copyButton = id === 'orange' ? `<button type="button" class="payment-copy-btn" onclick="copyOrangeFromCard(event)">Copier</button>` : '';
-  return `<label class="payment-card ${id} ${selected ? 'selected' : ''}">
-    <input type="radio" name="paymentMethod" value="${id}" ${selected ? 'checked' : ''} onchange="selectPaymentContext('${context}','${id}')">
-    <span class="radio-dot"></span>
-    <span class="payment-copy"><span class="payment-name">${label}</span><span class="payment-desc">${descriptions[id]}</span><span class="payment-amount">${amountLabel}</span><span class="payment-num">${esc(note)}</span>${waveMessage}${copyButton}</span>
-    <span class="payment-visual">${paymentVisual(id)}</span>
-  </label>`;
-}
-function selectPaymentContext(context, method){
-  if(context === 'direct'){ directPaymentMethod = method; renderDirectOrder(); }
-  else { paymentMethod = method; renderCart(); }
-}
-function copyOrangeFromCard(event){
-  event.preventDefault(); event.stopPropagation();
-  copyPhone(paymentNumber('Orange Money'),'Orange Money');
-}
-function paymentDestination(method, number, txt){
-  const custom = method === 'Wave' ? getWaveLink() : method === 'Orange Money' ? state.config.phones.orangeMoneyLink : '';
-  return custom && safeUrl(custom) !== '#' ? custom : waLink(number, txt);
-}
-function confirmCheckout(){
-  const method = paymentMethod === 'delivery' ? 'delivery' : paymentMethod === 'wave' ? 'Wave' : 'Orange Money';
-  const label = paymentMethod === 'delivery' ? 'Paiement à la livraison' : method;
-  checkout(method, label);
-}
-async function checkout(method, displayMethod){
+async function checkout(){
   if(checkoutInProgress) return;
   if(!state.cart.length) return toast('Votre panier est vide');
   const items = orderItemsFromCart();
   if(!items.length) return toast('Le catalogue doit être rechargé avant de commander');
   checkoutInProgress = true;
   try{
-    const label = /wave/i.test(method) ? 'Wave Money'
-      : /orange/i.test(method) ? 'Orange Money'
-      : /whatsapp/i.test(method) ? 'WhatsApp' : 'Paiement à la livraison';
-    // Aucun appel serveur à ce stade : le panier et le brouillon restent locaux.
-    const draft = createOrderDraft(items, label, false);
-    currentOrder = draft;
-    showOrderConfirmation(draft);
+    const pending = createPendingOrder(items, false);
+    currentOrder = pending;
+    showOrderConfirmation(pending);
   }catch(e){
-    console.error('Brouillon impossible:', e);
+    console.error('Préparation de la commande impossible:', e);
     toast('Impossible de préparer la commande — vérifiez le catalogue');
   }finally{
     checkoutInProgress = false;
@@ -2144,8 +2011,8 @@ async function checkout(method, displayMethod){
 function resumeOrder(id){
   const order = state.orders.find(o => String(o.id || '') === String(decodeURIComponent(id)));
   if(!order) return toast('Commande introuvable sur cet appareil');
-  if(!isOrderValidated(order)) return toast('Cette commande est encore un brouillon non validé');
-  showOrderConfirmation(order, paymentUrlForOrder(order));
+  if(!isOrderValidated(order)) return toast('Cette commande n’est pas disponible');
+  showOrderConfirmation(order);
 }
 function renderAccount(){
   const cu = state.customer || {}, c = state.config;
@@ -2167,7 +2034,7 @@ function renderAccount(){
           <div class="field full"><label>Ville</label><input class="input" value="${esc(cu.city)}" placeholder="Dakar" oninput="setCustomer('city',this.value)"></div>
         </div>
       </div>
-      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}<p class="summary-note">Seules les commandes validées apparaissent ici. Le vendeur les voit aussi dans son espace sécurisé.</p></div>
+      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}<p class="summary-note">Les commandes confirmées apparaissent ici sur cet appareil.</p></div>
     </div>
     <div class="panel" style="margin-top:16px">
       <h3>Contact & réseaux</h3>
@@ -2197,7 +2064,6 @@ function startDirectOrder(id){
   const p = state.products.find(x => x.id === id); if(!p) return;
   directProductId = id;
   directSize = (p.sizes && p.sizes.length) ? p.sizes[0] : 'Unique';
-  directPaymentMethod = 'delivery';
   closeProduct();
   renderDirectOrder();
   document.getElementById('directOverlay').classList.add('open');
@@ -2211,12 +2077,12 @@ function renderDirectOrder(){
     <div class="field-label">Taille / Format</div>
     <div>${sizes.map(s => `<button class="size-btn ${s === directSize ? 'active' : ''}" onclick="selectDirectSize('${esc(s)}')">${esc(s)}</button>`).join('')}</div>
     <div class="field-label" style="margin-top:16px">Paiement</div>
-    <div class="payment-options">
-      ${paymentCard('wave','Wave Money','wave',paymentNumber('Wave'),directAmount(),'direct')}
-      ${paymentCard('orange','Orange Money','orange',paymentNumber('Orange Money'),directAmount(),'direct')}
-      ${paymentCard('delivery','Paiement à la livraison','', '',directAmount(),'direct')}
+    <div class="payment-card delivery selected" style="cursor:default">
+      <span class="radio-dot"></span>
+      <span class="payment-copy"><span class="payment-name">Paiement à la livraison</span><span class="payment-desc">Le montant total est payé à la réception</span><span class="payment-amount">${fmt(directAmount())}</span></span>
+      <span class="payment-visual">${paymentVisual()}</span>
     </div>
-    <p class="summary-note">Le panier existant n'est pas modifié. Wave et Orange Money : 50 % à la commande, 50 % à la livraison.</p>`;
+    <p class="summary-note">Le panier existant n'est pas modifié. Le total sera à payer à la réception.</p>`;
   document.getElementById('directCheckoutBar').innerHTML = `<div class="direct-total"><span>Total</span><strong>${fmt(directAmount())}</strong></div><button class="primary-btn direct-confirm" onclick="confirmDirectOrder()">COMMANDER</button>`;
 }
 function selectDirectSize(size){ directSize = size; renderDirectOrder(); }
@@ -2224,17 +2090,15 @@ function closeDirectOrder(){ document.getElementById('directOverlay').classList.
 async function confirmDirectOrder(){
   if(checkoutInProgress) return;
   const p = currentDirectProduct(); if(!p) return toast('Article introuvable');
-  const method = directPaymentMethod;
-  const label = method === 'wave' ? 'Wave Money' : method === 'orange' ? 'Orange Money' : 'Paiement à la livraison';
   const items = [{ productId:p.id, name:p.name, size:directSize, qty:1, price:p.price }];
   checkoutInProgress = true;
   try{
-    const draft = createOrderDraft(items, label, true);
+    const pending = createPendingOrder(items, true);
     closeDirectOrder();
-    currentOrder = draft;
-    showOrderConfirmation(draft);
+    currentOrder = pending;
+    showOrderConfirmation(pending);
   }catch(e){
-    console.error('Brouillon direct impossible:', e);
+    console.error('Préparation de la commande directe impossible:', e);
     toast('Impossible de préparer la commande — vérifiez le catalogue');
   }finally{
     checkoutInProgress = false;
@@ -2270,7 +2134,7 @@ function openProduct(id, keepSize = false){
       <button class="secondary-btn" onclick="addToCart('${esc(p.id)}',modalSize);closeProduct()">Ajouter au panier</button>
       <button class="primary-btn direct-order-btn" onclick="startDirectOrder('${esc(p.id)}')">Commander</button>
     </div>
-    <p class="summary-note">La commande directe ouvre le paiement pour cet article seul, sans modifier votre panier.</p>`;
+    <p class="summary-note">La commande directe concerne cet article seul, sans modifier votre panier.</p>`;
   document.getElementById('productOverlay').classList.add('open');
   bindModalSwipe();
 }
@@ -2338,12 +2202,8 @@ function openMenu(){
     <div class="drawer-section">Catégories</div>
     <button class="drawer-link" onclick="setCat('all');go('shop');closeMenu()">Tous les articles</button>
     ${state.categories.map(cat => `<button class="drawer-link" onclick="setCat('${esc(cat.id)}');go('shop');closeMenu()">${esc(cat.name)}</button>`).join('')}
-    <div class="drawer-section">Contact & paiement</div>
-    <a class="drawer-whatsapp" href="${waLink(c.phones.whatsapp,'Bonjour ' + c.shopName)}" target="_blank" rel="noopener">Commander sur WhatsApp</a>
-    <div class="drawer-orange-card">
-      <div><span>Orange Money</span><strong>${esc(c.phones.orangeMoney)}</strong></div>
-      <button class="secondary-btn" onclick="copyPhone('${esc(c.phones.orangeMoney)}','Orange Money')">Copier</button>
-    </div>
+    <div class="drawer-section">Contact</div>
+    <a class="drawer-whatsapp" href="${waLink(c.phones.whatsapp,'Bonjour ' + c.shopName)}" target="_blank" rel="noopener">Contacter la boutique sur WhatsApp</a>
     <button class="drawer-link" onclick="copyPhone('${esc(c.phones.banner)}','Numéros boutique')">${esc(c.phones.banner)}</button>`;
   document.getElementById('menuOverlay').classList.add('open');
 }
@@ -2455,7 +2315,8 @@ function formatOrderDate(value){
 function adminOrderCard(o){
   const id = encodeURIComponent(String(o.id));
   const deposit = Number(o.deposit) || 0;
-  const options = selected => ['pending','declared','confirmed','cancelled'].map(status => `<option value="${status}" ${selected === status ? 'selected' : ''}>${paymentStatusLabel(status)}</option>`).join('');
+  const statuses = deposit > 0 ? ['pending','declared','confirmed','cancelled'] : ['pending','confirmed','cancelled'];
+  const options = selected => statuses.map(status => `<option value="${status}" ${selected === status ? 'selected' : ''}>${paymentStatusLabel(status)}</option>`).join('');
   return `<div class="seller-card" style="border-top:3px solid var(--accent)">
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <div><strong>${esc(o.ref || o.id)}</strong><div class="help-text">${esc(formatOrderDate(o.created_at))} · ${esc(o.method || '')}</div></div>
@@ -2466,10 +2327,10 @@ function adminOrderCard(o){
       ${(o.items || []).map(i => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0"><span>${esc(i.name)} · ${esc(i.size)} ×${esc(i.qty)}</span><strong>${fmt((Number(i.price) || 0) * (Number(i.qty) || 0))}</strong></div>`).join('')}
     </div>
     <p style="margin:10px 0"><b>Total :</b> ${fmt(o.total)}<br>${deposit > 0 ? `<b>Acompte :</b> ${fmt(deposit)} · <b>Solde :</b> ${fmt(o.remaining)}` : `<b>À payer à la livraison :</b> ${fmt(o.total)}`}</p>
-    <div class="seller-grid">
+    ${deposit > 0 ? `<div class="seller-grid">
       <div class="field"><label>Acompte</label><select class="input" onchange="updateAdminOrder('${id}','deposit_status',this.value)">${options(o.deposit_status || 'pending')}</select></div>
       <div class="field"><label>Solde / livraison</label><select class="input" onchange="updateAdminOrder('${id}','remaining_status',this.value)">${options(o.remaining_status || 'pending')}</select></div>
-    </div>
+    </div>` : `<div class="field"><label>Paiement à la livraison</label><select class="input" onchange="updateAdminOrder('${id}','remaining_status',this.value)">${options(o.remaining_status || 'pending')}</select></div>`}
     <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px">
       <button class="secondary-btn" onclick="notifyAdminOrder('${id}')">WhatsApp</button>
       <button class="danger-btn" onclick="deleteAdminOrder('${id}')">Supprimer</button>
@@ -2479,7 +2340,7 @@ function adminOrderCard(o){
 function renderSellerOrders(box){
   box.innerHTML = `<div class="seller-inner">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><h3 style="margin:0">Commandes (${adminOrders.length})</h3><p class="summary-note">Les statuts et coordonnées sont synchronisés avec le serveur.</p></div><button class="secondary-btn" onclick="refreshSellerOrders()">Actualiser</button></div>
-    <p class="summary-note">Seules les commandes validées par le client apparaissent ici. WhatsApp ouvre une conversation préremplie : envoyez le message manuellement. Une déclaration client ne confirme pas le paiement sans votre vérification.</p>
+    <p class="summary-note">Les commandes confirmées sont synchronisées avec le serveur. WhatsApp ouvre une conversation préremplie : envoyez le message manuellement. Vérifiez tout paiement avant de le confirmer.</p>
     ${adminOrders.length ? adminOrders.map(adminOrderCard).join('') : '<div class="seller-card"><p class="summary-note">Aucune commande pour le moment.</p></div>'}
   </div>`;
 }
@@ -2682,13 +2543,8 @@ function renderSellerConfig(box){
       <div class="seller-grid">
         ${cfgInput('cfgPhoneBanner','Bandeau / Affichage',p.banner,'phones.banner','+221 78 362 08 98 / 76 943 58 24')}
         ${cfgInput('cfgPhoneWa','WhatsApp',p.whatsapp,'phones.whatsapp','+221 78 362 08 98')}
-        ${cfgInput('cfgPhoneWave','Wave',p.wave,'phones.wave','+221 78 362 08 98')}
-        ${cfgInput('cfgPhoneOm','Orange Money',p.orangeMoney,'phones.orangeMoney','+221 76 943 58 24')}
-        ${cfgInput('cfgPhoneWaveLink','Lien Wave',p.waveLink || getWaveLink(),'phones.waveLink',getWaveLink())}
-        ${cfgInput('cfgPhoneOmLink','Lien Orange Money (facultatif)',p.orangeMoneyLink || '','phones.orangeMoneyLink','https://...')}
       </div>
-      <div class="field" style="grid-column:1/-1;margin-top:10px"><label>Message Wave exact</label><textarea class="input" rows="3" oninput="configInput('phones.waveMessage',this.value)">${esc(p.waveMessage || getWaveMessage())}</textarea></div>
-      <div class="help-text">Le client peut ouvrir le lien Wave, copier le message exact ou copier le lien depuis le panier.</div>
+      <div class="help-text">Le numéro WhatsApp sert aux notifications et aux demandes d’aide. Le message reste à envoyer manuellement par le client.</div>
     </div>
     <div class="seller-card">
       <h3>Liens sociaux</h3>
@@ -2730,11 +2586,9 @@ function renderSellerConfig(box){
     <div class="seller-card">
       <h3>Paiement / Apparence</h3>
       <div class="seller-grid">
-        <div class="field"><label>Wave Money</label><img class="payment-logo-preview" src="${esc(c.waveLogo || './wave-logo.png')}" onerror="this.onerror=null;this.src='${PAYMENT_IMAGE_FALLBACK}'" alt="Aperçu Wave Money"><input class="input" value="${esc(c.waveLogo || './wave-logo.png')}" oninput="configInput('waveLogo',this.value)"><label class="secondary-btn file-label" style="margin-top:6px">Importer<input type="file" accept="image/*" onchange="uploadPaymentLogo(this,'waveLogo')"></label></div>
-        <div class="field"><label>Orange Money</label><img class="payment-logo-preview" src="${esc(c.orangeLogo || './om-logo.png')}" onerror="this.onerror=null;this.src='${PAYMENT_IMAGE_FALLBACK}'" alt="Aperçu Orange Money"><input class="input" value="${esc(c.orangeLogo || './om-logo.png')}" oninput="configInput('orangeLogo',this.value)"><label class="secondary-btn file-label" style="margin-top:6px">Importer<input type="file" accept="image/*" onchange="uploadPaymentLogo(this,'orangeLogo')"></label></div>
         <div class="field"><label>Paiement à la livraison</label>${c.deliveryLogo ? `<img class="payment-logo-preview" src="${esc(c.deliveryLogo)}" onerror="this.onerror=null;this.src='${PAYMENT_IMAGE_FALLBACK}'" alt="Aperçu Paiement à la livraison">` : `<div class="payment-logo-preview">${DELIVERY_VISUAL}</div>`}<input class="input" value="${esc(c.deliveryLogo || '')}" placeholder="Visuel par défaut" oninput="configInput('deliveryLogo',this.value)"><label class="secondary-btn file-label" style="margin-top:6px">Importer<input type="file" accept="image/*" onchange="uploadPaymentLogo(this,'deliveryLogo')"></label></div>
       </div>
-      <div class="help-text">Importez une image depuis votre appareil : elle est compressée, sauvegardée en local et synchronisée avec Supabase.</div>
+      <div class="help-text">Le paiement à la livraison est le seul mode proposé aux clients. L’image est compressée, sauvegardée en local et synchronisée avec Supabase.</div>
     </div>
     ${carouselManagerHTML()}
     ${pageBannerManagerHTML()}
@@ -2762,9 +2616,7 @@ function syncPhones(){
   const n = String(state.config.phones.banner || '').split('/')[0].trim();
   if(!n) return toast('Indiquez d’abord le numéro du bandeau');
   state.config.phones.whatsapp = n;
-  state.config.phones.wave = n;
-  if(!state.config.phones.orangeMoney) state.config.phones.orangeMoney = n;
-  persist(true); renderSeller(); renderClient(); toast('Numéros synchronisés');
+  persist(true); renderSeller(); renderClient(); toast('Numéro WhatsApp synchronisé');
 }
 function rebuildMarquee(){
   const c = state.config;

@@ -306,6 +306,8 @@
   button.payment-card{width:100%;font:inherit;color:inherit;text-align:left}
   button.payment-card:disabled{opacity:.55;cursor:not-allowed;transform:none}
   .payment-choice-list{display:grid;gap:8px}
+  .order-sheet-section{margin-bottom:14px}
+  .order-sheet-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
   .payment-card.selected{border-color:var(--blue);background:var(--blue-soft)}
   .payment-card input{position:absolute;opacity:0;pointer-events:none}
   .radio-dot{width:17px;height:17px;border:2px solid #B8C4D0;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#fff}
@@ -915,6 +917,7 @@ let adminOrders = [], checkoutInProgress = false;
 let editingProductId = null, productDraft = null, sellerCurrentTab = 'config';
 let directProductId = null, directSize = 'Unique';
 let cartPayment = 'delivery', directPayment = 'delivery';
+let pendingCheckout = null;
 let editorialIndex = 0, editorialTimer = null;
 let suppressPhotoClick = false;
 let toastTimer;
@@ -1990,6 +1993,58 @@ function paymentOptionCard(code, selectedCode, handler){
 function paymentChoiceHTML(selectedCode, handler){
   return `<div class="payment-choice-list">${paymentOptionCard('delivery', selectedCode, handler)}${paymentOptionCard('wave', selectedCode, handler)}</div>`;
 }
+function openOrderSheet(items, direct = false, method = 'delivery'){
+  if(checkoutInProgress) return;
+  if(!customerInfoComplete()){
+    closeDirectOrder();
+    go('account');
+    return toast('Complétez votre nom, téléphone, quartier et adresse dans Mon compte, puis recommandez');
+  }
+  const order = createCustomerOrder(items, direct, method);
+  if(!order.items.length || order.total <= 0) return toast('Le catalogue doit être rechargé avant de commander');
+  if(order.paymentMethod === 'wave' && !waveConfigured()) return toast('Wave n’est pas configuré : choisissez le paiement à la livraison');
+  if(!waNum(state.config.phones.whatsapp)) return toast('Le numéro WhatsApp du vendeur n’est pas configuré');
+  pendingCheckout = { items, direct, method: order.paymentMethod };
+  let popupBlocked = false;
+  if(order.paymentMethod === 'wave' && waveUrl() !== '#'){
+    // Ouverture de la page Wave dans le geste du clic COMMANDER.
+    let popup = null;
+    try{ popup = window.open(waveUrl(), '_blank'); }catch(e){ popup = null; }
+    if(popup){ try{ popup.opener = null; }catch(e){} }
+    popupBlocked = !popup;
+  }
+  renderOrderSheet(order, popupBlocked);
+  document.querySelector('#directOverlay .sheet-title').textContent = 'Vérifier la commande';
+  document.getElementById('directOverlay').classList.add('open');
+}
+function renderOrderSheet(order, popupBlocked = false){
+  const c = state.config, cu = order.customer || {};
+  const isWave = order.paymentMethod === 'wave';
+  const link = waveUrl();
+  const rows = order.items.map(i => `<div class="order-sheet-row"><span>${esc(i.name)} · Taille : ${esc(i.size)} ×${i.qty}</span><strong>${fmt(i.price * i.qty)}</strong></div>`).join('');
+  document.getElementById('directOrderBody').innerHTML = `
+    <div class="order-sheet-section"><div class="field-label">Articles</div>${rows}</div>
+    <div class="order-sheet-section"><div class="field-label">Vos coordonnées</div>
+      <p class="summary-note">${esc(cu.name)} · ${esc(cu.phone)}<br>${esc(cu.address)}, ${esc(cu.city)}</p>
+      <button class="secondary-btn" onclick="closeDirectOrder();go('account')">Modifier mes coordonnées</button></div>
+    <div class="order-sheet-section"><div class="field-label">Paiement</div>
+      <div class="payment-card ${isWave ? 'wave' : 'delivery'} selected" style="cursor:default">
+        <span class="radio-dot"></span>
+        <span class="payment-copy"><span class="payment-name">${paymentLabel(order.paymentMethod)}</span><span class="payment-desc">${isWave ? 'Payez le montant total sur la page Wave du vendeur.' : 'Le montant total est payé à la réception.'}</span><span class="payment-amount">${fmt(order.total)}</span></span>
+        <span class="payment-visual">${isWave ? waveVisual() : paymentVisual()}</span>
+      </div>
+      ${isWave && link !== '#' ? `<a class="secondary-btn" href="${esc(link)}" target="_blank" rel="noopener" style="margin-top:8px;display:block;text-align:center">Payer avec Wave</a>${popupBlocked ? '<p class="summary-note">La page Wave ne s’est pas ouverte automatiquement : utilisez ce bouton.</p>' : ''}` : ''}
+      ${isWave && c.phones?.wave ? `<p class="summary-note">Numéro Wave du vendeur : ${esc(c.phones.wave)}</p>` : ''}
+    </div>
+    <p class="summary-note">${isWave ? 'Après votre paiement Wave, appuyez sur « J’ai payé » : WhatsApp s’ouvre avec le récapitulatif à envoyer au vendeur.' : 'Appuyez sur « Confirmer » : WhatsApp s’ouvre avec le récapitulatif à envoyer au vendeur.'}</p>`;
+  document.getElementById('directCheckoutBar').innerHTML = `<div class="direct-total"><span>Total</span><strong>${fmt(order.total)}</strong></div><button class="primary-btn direct-confirm" onclick="confirmPendingCheckout()">${isWave ? 'J’ai payé' : 'Confirmer'}</button>`;
+}
+function confirmPendingCheckout(){
+  if(checkoutInProgress || !pendingCheckout) return;
+  const p = pendingCheckout;
+  pendingCheckout = null;
+  return startWhatsAppCheckout(p.items, p.direct, p.method);
+}
 function setCartPayment(code){ cartPayment = code === 'wave' && waveConfigured() ? 'wave' : 'delivery'; renderCart(); }
 function setDirectPayment(code){ directPayment = code === 'wave' && waveConfigured() ? 'wave' : 'delivery'; renderDirectOrder(); }
 
@@ -2059,12 +2114,13 @@ function copyText(text, label){
 }
 function copyPhone(num, label){ copyText(num, label); }
 
+
 function checkout(){
   if(checkoutInProgress) return;
   if(!state.cart.length) return toast('Votre panier est vide');
   const items = orderItemsFromCart();
   if(!items.length) return toast('Le catalogue doit être rechargé avant de commander');
-  return startWhatsAppCheckout(items, false, cartPayment);
+  return openOrderSheet(items, false, cartPayment);
 }
 function renderAccount(){
   const cu = state.customer || {}, c = state.config;
@@ -2124,6 +2180,7 @@ function startDirectOrder(id){
 
 function renderDirectOrder(){
   const p = currentDirectProduct(); if(!p){ closeDirectOrder(); return; }
+  document.querySelector('#directOverlay .sheet-title').textContent = 'Commande directe';
   if(directPayment === 'wave' && !waveConfigured()) directPayment = 'delivery';
   const imgs = (p.images || []).filter(Boolean), img = imgs[0] || FALLBACK_IMG;
   const sizes = p.sizes && p.sizes.length ? p.sizes : ['Unique'];
@@ -2145,7 +2202,7 @@ function confirmDirectOrder(){
   if(checkoutInProgress) return;
   const p = currentDirectProduct(); if(!p) return toast('Article introuvable');
   const items = [{ productId:p.id, name:p.name, size:directSize, qty:1, price:p.price }];
-  return startWhatsAppCheckout(items, true, directPayment);
+  return openOrderSheet(items, true, directPayment);
 }
 
 function productUrl(productId){

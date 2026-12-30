@@ -7,7 +7,8 @@ Boutique statique (`index.html`) avec catalogue Supabase en lecture publique, es
 - Catalogue, catégories, favoris, panier et fiches articles.
 - **Le client choisit Paiement à la livraison ou Paiement par Wave** dans le panier ou la commande directe. Pour la livraison, le montant total est payé à la réception. Wave n’est proposé que si l’admin a configuré le numéro ou le lien Wave ; le numéro, le lien et le message sont modifiables dans l’espace admin.
 - Orange Money n’est pas proposé. Les anciennes commandes mobile money restent conservées pour l’historique et la gestion vendeur.
-- Le bouton **COMMANDER** ouvre directement WhatsApp vers le numéro du vendeur, avec un message prérempli : nom et prénom, téléphone, quartier/adresse, ville, articles avec leurs liens, total et instructions du mode de paiement choisi. Il n'y a plus d'écran « Confirmer votre commande ».
+- Le bouton **COMMANDER** ouvre une fiche « Vérifier la commande » : articles, total, coordonnées et mode de paiement. Le bouton **Confirmer** (livraison) ou **J’ai payé** (Wave) ouvre ensuite WhatsApp vers le numéro du vendeur, avec un message prérempli : nom et prénom, téléphone, quartier/adresse, ville, articles avec leurs liens, total et instructions du mode de paiement choisi.
+- Avec Wave, COMMANDER ouvre aussi la page de paiement Wave du vendeur ; le message WhatsApp n'est envoyé qu'après « J’ai payé ».
 - Le mode choisi s’applique à tout le panier : il n’y a plus de réglage de paiement par article.
 - Si les coordonnées sont incomplètes, le client est redirigé vers **Mon compte** avant l'ouverture de WhatsApp.
 - La commande est également enregistrée via `submit-order` en arrière-plan. Après un enregistrement du panier réussi, le panier est vidé ; une commande directe ne modifie pas le panier. Si l'enregistrement échoue, WhatsApp reste ouvert et le panier est conservé.

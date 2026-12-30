@@ -848,10 +848,10 @@ function waveVisual(){
   return `<span style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#00A6D6">${icon('wave')}</span>`;
 }
 function waveConfigured(){
-  return Boolean(waNum(state.config.phones?.wave) || safeUrl(state.config.waveLink) !== '#');
+  return Boolean(waNum(state.config.phones?.wave) || waveUrl() !== '#');
 }
 function wavePaymentLinkHTML(){
-  const link = safeUrl(state.config.waveLink);
+  const link = waveUrl();
   if(link === '#') return '';
   return `<a class="secondary-btn" href="${esc(link)}" target="_blank" rel="noopener">Payer par Wave</a>`;
 }
@@ -859,7 +859,7 @@ function waveInstructions(total){
   const c = state.config;
   let txt = `💳 *Paiement par Wave (virement)*\n`;
   if(c.phones?.wave) txt += `📱 *Numéro Wave : ${c.phones.wave}*\n`;
-  if(safeUrl(c.waveLink) !== '#') txt += `🔗 *Payer par Wave : ${safeUrl(c.waveLink)}*\n`;
+  if(waveUrl() !== '#') txt += `🔗 *Payer par Wave : ${waveUrl()}*\n`;
   if(c.waveMessage) txt += `📝 ${c.waveMessage}\n`;
   txt += `💰 *Montant à payer par Wave : ${fmt(total)}*\n`;
   return txt;
@@ -935,6 +935,11 @@ const safeUrl = u => {
   const s = String(u || '');
   return (s.startsWith('https://') || s.startsWith('http://')) ? s : '#';
 };
+// Le champ Wave peut contenir une phrase avant le lien : on garde l'URL trouvée.
+function waveUrl(){
+  const found = String(state?.config?.waveLink || '').match(/https?:\/\/[^\s]+/);
+  return found ? safeUrl(found[0].replace(/[.,;:!?)]+$/, '')) : '#';
+}
 const waNum = p => String(p || '').split('/')[0].replace(/[^0-9]/g,'');
 const waLink = (p, msg) => `https://wa.me/${waNum(p)}?text=${encodeURIComponent(msg)}`;
 

@@ -9,7 +9,7 @@
 //   update-order      { token, id, deposit_status, ... }           -> statuts paiement (admin)
 //   delete-order      { token, id }                                -> supprime une commande (admin)
 //   save-credentials  { token, username, password }                -> identifiants admin (hachés)
-//   submit-order      { order }                                    -> nouvelle commande à la livraison
+//   submit-order      { order }                                    -> commande livraison ou Wave validée par le catalogue
 //   upload-image      { token, path, contentType, base64 }         -> envoi d'image via le service role
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -154,6 +154,10 @@ const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const badRequest = (message: string) => Object.assign(new Error(message), { status: 400 });
 
 const STATUSES = ['pending', 'declared', 'confirmed', 'cancelled'];
+const PAYMENT_DELIVERY = 'Paiement à la livraison';
+const PAYMENT_WAVE = 'Paiement par Wave';
+const paymentCode = (value: unknown): string => /wave/i.test(String(value ?? '')) ? 'wave' : 'delivery';
+const paymentLabel = (code: string): string => code === 'wave' ? PAYMENT_WAVE : PAYMENT_DELIVERY;
 
 function hasCompleteCustomerInfo(order: Record<string, unknown>) {
   return ['customer_name', 'customer_phone', 'customer_address', 'customer_city']
@@ -184,7 +188,7 @@ async function sanitizeOrderItems(rawItems: unknown) {
     if (allowedSizes.length && !allowedSizes.includes(size)) throw badRequest('invalid_size');
     const price = Math.round(Number(product.price));
     if (!Number.isFinite(price) || price < 0) throw badRequest('invalid_price');
-    items.push({ productId, name: str(product.name, 200), size, qty, price });
+    items.push({ productId, name: str(product.name, 200), size, qty, price, paymentMethod: paymentCode(product.paymentMethod ?? product.payment_method) });
   }
   if (!items.length) throw badRequest('empty_order');
   return items;
@@ -315,11 +319,17 @@ Deno.serve(async (req: Request) => {
       const total = items.reduce((sum: number, item: Record<string, unknown>) => sum + Number(item.price) * Number(item.qty), 0);
       if (!Number.isFinite(total) || total <= 0 || total > 10000000) throw badRequest('invalid_total');
       const methodInput = str(o.method, 60);
-      // Les nouvelles commandes sont volontairement limitées au paiement à la
-      // livraison. Les anciennes commandes mobile money restent lisibles par
-      // le vendeur, mais ne peuvent plus être créées depuis le site public.
-      if (/wave|orange/i.test(methodInput)) throw badRequest('payment_method_unavailable');
-      const method = 'Paiement à la livraison';
+      // Le mode est défini par le catalogue administrateur, pas par le client.
+      // Une commande ne peut pas mélanger livraison et Wave dans un même message.
+      const itemMethods = [...new Set(items.map((item) => String(item.paymentMethod)))];
+      if (itemMethods.length !== 1) throw badRequest('payment_method_mixed');
+      const itemMethod = itemMethods[0];
+      if (/orange/i.test(methodInput)) throw badRequest('payment_method_unavailable');
+      const requestedMethod = methodInput ? paymentCode(methodInput) : itemMethod;
+      if (methodInput && (!/wave|livraison|delivery|cod/i.test(methodInput) || requestedMethod !== itemMethod)) {
+        throw badRequest('payment_method_unavailable');
+      }
+      const method = paymentLabel(itemMethod);
       const split = { deposit: 0, remaining: total };
       const validationSource = str(o.validation_source, 30) || 'info';
       if (validationSource !== 'info') throw badRequest('invalid_validation_source');
@@ -349,7 +359,7 @@ Deno.serve(async (req: Request) => {
         validation_source: validationSource,
       }, 'return=minimal');
       return cors(200, {
-        ok: true, id, ref, items, total,
+        ok: true, id, ref, items, total, paymentMethod: itemMethod,
         deposit: split.deposit, remaining: split.remaining, method,
         validatedAt, validationSource,
         depositStatus, remainingStatus: 'pending',

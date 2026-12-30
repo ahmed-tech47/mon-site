@@ -9,7 +9,7 @@
 //   update-order      { token, id, deposit_status, ... }           -> statuts paiement (admin)
 //   delete-order      { token, id }                                -> supprime une commande (admin)
 //   save-credentials  { token, username, password }                -> identifiants admin (hachés)
-//   submit-order      { order }                                    -> commande client (public, validée)
+//   submit-order      { order, validation_source }                 -> brouillon ou commande validée
 //   declare-payment   { id, customerKey, part }                     -> client déclare un paiement
 //   upload-image      { token, path, contentType, base64 }         -> envoi d'image via le service role
 
@@ -155,6 +155,12 @@ const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const badRequest = (message: string) => Object.assign(new Error(message), { status: 400 });
 
 const STATUSES = ['pending', 'declared', 'confirmed', 'cancelled'];
+const VALIDATION_SOURCES = ['info', 'deposit', 'whatsapp'];
+
+function hasCompleteCustomerInfo(order: Record<string, unknown>) {
+  return ['customer_name', 'customer_phone', 'customer_address', 'customer_city']
+    .every((key) => str(order[key], 200).length > 0);
+}
 
 function splitForMethod(method: string, total: number) {
   const m = method.toLowerCase();
@@ -250,7 +256,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'list-orders') {
       if (!(await verifyToken(body.token))) return cors(401, { ok: false, error: 'unauthorized' });
-      const rows = await restGet('orders', 'select=id,ref,created_at,customer_name,customer_phone,customer_address,customer_city,items,total,deposit,remaining,method,deposit_status,remaining_status,deposit_declared_at,deposit_confirmed_at,remaining_declared_at,remaining_confirmed_at,note&order=created_at.desc&limit=300');
+      const rows = await restGet('orders', 'select=id,ref,created_at,customer_name,customer_phone,customer_address,customer_city,items,total,deposit,remaining,method,deposit_status,remaining_status,deposit_declared_at,deposit_confirmed_at,remaining_declared_at,remaining_confirmed_at,validated_at,validation_source,note&validated_at=not.is.null&order=created_at.desc&limit=300');
       return cors(200, { ok: true, orders: rows });
     }
 
@@ -275,7 +281,8 @@ Deno.serve(async (req: Request) => {
       }
       if (typeof body.note === 'string') changes.note = body.note.slice(0, 1000);
       if (!Object.keys(changes).length) return cors(400, { ok: false, error: 'no_changes' });
-      await restPatch('orders', 'id=eq.' + encodeURIComponent(id), changes);
+      const updated = await restPatch('orders', 'id=eq.' + encodeURIComponent(id) + '&validated_at=not.is.null', changes);
+      if (!Array.isArray(updated) || !updated.length) return cors(404, { ok: false, error: 'order_not_found' });
       return cors(200, { ok: true });
     }
 
@@ -283,7 +290,7 @@ Deno.serve(async (req: Request) => {
       if (!(await verifyToken(body.token))) return cors(401, { ok: false, error: 'unauthorized' });
       const id = str(body.id, 60);
       if (!id) return cors(400, { ok: false, error: 'missing_id' });
-      await restDelete('orders', 'id=eq.' + encodeURIComponent(id));
+      await restDelete('orders', 'id=eq.' + encodeURIComponent(id) + '&validated_at=not.is.null');
       return cors(200, { ok: true });
     }
 
@@ -301,7 +308,14 @@ Deno.serve(async (req: Request) => {
         salt,
         updated_at: new Date().toISOString(),
       });
-      return cors(200, { ok: true, isDefault: username === 'admin' && password === 'admin1234' });
+      // Les anciens jetons sont signés avec l'ancien hash : en créer un nouveau
+      // pour la session courante évite de déconnecter le vendeur.
+      return cors(200, {
+        ok: true,
+        token: await issueToken({ password_hash: hash }),
+        username,
+        isDefault: username === 'admin' && password === 'admin1234',
+      });
     }
 
     if (action === 'submit-order') {
@@ -316,6 +330,13 @@ Deno.serve(async (req: Request) => {
         : /whatsapp/i.test(methodInput) ? 'WhatsApp'
         : 'Paiement à la livraison';
       const split = splitForMethod(method, total);
+      const validationSource = str(o.validation_source, 30);
+      const hasValidationSource = VALIDATION_SOURCES.includes(validationSource);
+      if (validationSource && !hasValidationSource) throw badRequest('invalid_validation_source');
+      if (hasValidationSource && !hasCompleteCustomerInfo(o)) throw badRequest('customer_info_required');
+      if (validationSource === 'deposit' && split.deposit <= 0) throw badRequest('deposit_required');
+      const validatedAt = hasValidationSource ? new Date().toISOString() : null;
+      const depositStatus = validationSource === 'deposit' ? 'declared' : 'pending';
       const id = crypto.randomUUID();
       const ref = genRef();
       const customerKey = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -333,17 +354,25 @@ Deno.serve(async (req: Request) => {
         deposit: split.deposit,
         remaining: split.remaining,
         method,
-        deposit_status: 'pending',
+        deposit_status: depositStatus,
+        deposit_declared_at: depositStatus === 'declared' ? validatedAt : null,
         remaining_status: 'pending',
+        validated_at: validatedAt,
+        validation_source: hasValidationSource ? validationSource : null,
       }, 'return=minimal');
-      return cors(200, { ok: true, id, ref, customerKey, items, total, deposit: split.deposit, remaining: split.remaining, method });
+      return cors(200, {
+        ok: true, id, ref, customerKey, items, total,
+        deposit: split.deposit, remaining: split.remaining, method,
+        validatedAt, validationSource: hasValidationSource ? validationSource : null,
+        depositStatus, remainingStatus: 'pending',
+      });
     }
 
     if (action === 'declare-payment') {
       const id = str(body.id, 60);
       const customerKey = str(body.customerKey, 128);
       if (!id || !customerKey) throw badRequest('missing_order_key');
-      const rows = await restGet('orders', 'select=id,customer_key,deposit,deposit_status,remaining_status&id=eq.' + encodeURIComponent(id) + '&limit=1');
+      const rows = await restGet('orders', 'select=id,customer_key,customer_name,customer_phone,customer_address,customer_city,validated_at,validation_source,deposit,deposit_status,remaining_status&id=eq.' + encodeURIComponent(id) + '&limit=1');
       const order = Array.isArray(rows) ? rows[0] : null;
       if (!order || !order.customer_key || !safeEqual(order.customer_key, customerKey)) {
         return cors(403, { ok: false, error: 'invalid_order_key' });
@@ -352,15 +381,34 @@ Deno.serve(async (req: Request) => {
       if (part === 'deposit' && ['confirmed', 'cancelled'].includes(String(order.deposit_status))) {
         return cors(409, { ok: false, error: 'payment_already_closed' });
       }
+      if (part === 'remaining' && !order.validated_at) {
+        return cors(409, { ok: false, error: 'order_not_validated' });
+      }
       if (part === 'remaining' && String(order.deposit_status) !== 'confirmed' && Number(order.deposit) > 0) {
         return cors(409, { ok: false, error: 'deposit_not_confirmed' });
       }
-      const patch = part === 'deposit'
-        ? { deposit_status: 'declared', deposit_declared_at: new Date().toISOString() }
-        : { remaining_status: 'declared', remaining_declared_at: new Date().toISOString() };
+      if (part === 'deposit' && !hasCompleteCustomerInfo(order)) {
+        return cors(400, { ok: false, error: 'customer_info_required' });
+      }
+      const now = new Date().toISOString();
+      const patch: Record<string, unknown> = part === 'deposit'
+        ? { deposit_status: 'declared', deposit_declared_at: now }
+        : { remaining_status: 'declared', remaining_declared_at: now };
+      // Une déclaration d'acompte complète aussi la validation d'une ancienne
+      // commande créée avant l'ajout du champ validated_at.
+      if (part === 'deposit') {
+        patch.validated_at = order.validated_at || now;
+        patch.validation_source = order.validation_source || 'deposit';
+      }
       const updated = await restPatch('orders', 'id=eq.' + encodeURIComponent(id) + '&customer_key=eq.' + encodeURIComponent(customerKey), patch);
       if (!Array.isArray(updated) || !updated.length) return cors(404, { ok: false, error: 'order_not_found' });
-      return cors(200, { ok: true });
+      return cors(200, {
+        ok: true,
+        validatedAt: patch.validated_at || order.validated_at || null,
+        validationSource: patch.validation_source || order.validation_source || null,
+        depositStatus: part === 'deposit' ? 'declared' : order.deposit_status,
+        remainingStatus: part === 'remaining' ? 'declared' : order.remaining_status,
+      });
     }
 
     if (action === 'upload-image') {
@@ -386,7 +434,7 @@ Deno.serve(async (req: Request) => {
           'Content-Type': contentType,
           'x-upsert': 'true',
         },
-        body: bytes,
+        body: bytes.buffer as ArrayBuffer,
       });
       if (!res.ok) return cors(500, { ok: false, error: 'storage_failed: ' + (await res.text()).slice(0, 300) });
       return cors(200, { ok: true, path });
@@ -396,6 +444,7 @@ Deno.serve(async (req: Request) => {
   } catch (err) {
     const status = Number((err as { status?: number })?.status) || 500;
     if (status >= 500) console.error('store-api error:', err);
-    return cors(status, { ok: false, error: status >= 500 ? 'server_error' : String(err) });
+    const message = err instanceof Error ? err.message : String(err);
+    return cors(status, { ok: false, error: status >= 500 ? 'server_error' : message });
   }
 });

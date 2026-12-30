@@ -880,7 +880,7 @@ const DEFAULT_STATE = {
 };
 
 let state, activeCat = 'all', photoIdx = {}, modalProductId = null, modalSize = 'Unique';
-let adminOrders = [], currentOrder = null, currentOrderDestination = '', checkoutInProgress = false;
+let adminOrders = [], currentOrder = null, currentOrderDestination = '', checkoutInProgress = false, validationInProgress = false;
 let editingProductId = null, productDraft = null, sellerCurrentTab = 'config';
 let paymentMethod = 'delivery';
 let directProductId = null, directSize = 'Unique', directPaymentMethod = 'delivery';
@@ -1793,6 +1793,16 @@ function paymentNumber(method){
 }
 function isMobileMoneyMethod(method){ return /wave|orange/i.test(String(method || '')); }
 function depositAmount(method, total){ return isMobileMoneyMethod(method) ? Math.round((Number(total) || 0) / 2) : 0; }
+function isOrderValidated(order){
+  if(!order || order.draft) return false;
+  if(Object.prototype.hasOwnProperty.call(order,'validated_at')) return Boolean(order.validated_at);
+  if(Object.prototype.hasOwnProperty.call(order,'validatedAt')) return Boolean(order.validatedAt);
+  // Les anciennes commandes locales ne connaissaient pas ce champ.
+  return true;
+}
+function customerInfoComplete(cu = state.customer){
+  return ['name','phone','address','city'].every(k => String(cu?.[k] || '').trim().length > 0);
+}
 function paymentStatusLabel(status){
   return ({ pending:'En attente', declared:'Paiement déclaré', confirmed:'Payé / confirmé', cancelled:'Annulé' })[status] || 'En attente';
 }
@@ -1836,56 +1846,136 @@ function paymentUrlForOrder(order){
 }
 function openOrderWhatsApp(order = currentOrder){
   if(!order) return;
+  const draft = !isOrderValidated(order);
+  if(draft) order.whatsappOpened = true;
   const details = order.customer ? orderText(order.method, order) : adminOrderText(order);
   const status = Number(order.deposit) > 0 ? `\nStatut acompte : ${paymentStatusLabel(order.deposit_status)}` : '';
   const declared = order.deposit_status === 'declared' || order.remaining_status === 'declared';
-  const message = `${declared ? '✅ *Paiement déclaré*' : '🛍️ *Nouvelle commande*'} — ${state.config.shopName}\n${details}${status}`;
+  const message = `${declared ? '✅ *Paiement déclaré*' : draft ? '🛍️ *Brouillon de commande*' : '🛍️ *Nouvelle commande*'} — ${state.config.shopName}\n${details}${status}`;
   window.open(waLink(state.config.phones.whatsapp, message), '_blank', 'noopener');
+  if(draft) toast('Envoyez le message dans WhatsApp, puis confirmez son envoi ci-dessous.');
 }
 function showOrderConfirmation(order, destination = ''){
   currentOrder = order;
   currentOrderDestination = destination || paymentUrlForOrder(order);
+  const validated = isOrderValidated(order);
   const deposit = Number(order.deposit) || 0;
   const depositStatus = order.deposit_status || 'pending';
   const remainingStatus = order.remaining_status || 'pending';
-  const canDeclareDeposit = deposit > 0 && depositStatus === 'pending' && !!order.customerKey;
-  const canDeclareRemaining = deposit > 0 && depositStatus === 'confirmed' && remainingStatus === 'pending' && !!order.customerKey;
+  const canDeclareDeposit = validated && deposit > 0 && depositStatus === 'pending' && !!order.customerKey;
+  const canDeclareRemaining = validated && remainingStatus === 'pending' && !!order.customerKey
+    && (deposit > 0 ? depositStatus === 'confirmed' : true);
   const paymentLabel = /wave|orange/i.test(order.method) ? 'Ouvrir le paiement' : 'Ouvrir WhatsApp';
-  document.getElementById('legalTitle').textContent = 'Commande enregistrée';
+  document.getElementById('legalTitle').textContent = validated ? 'Commande enregistrée' : 'Brouillon à valider';
+  const notice = validated
+    ? `<div class="notice notice-success"><b>Commande ${esc(order.ref || order.id)} enregistrée.</b><br>Le vendeur la voit dans son espace vendeur.</div>`
+    : `<div class="notice notice-warning"><b>Brouillon local — pas encore transmis.</b><br>Aucune commande n’apparaît dans l’espace vendeur tant que vous ne la validez pas.</div>`;
+  const note = validated
+    ? 'Une déclaration indique au vendeur que vous avez payé, mais ne remplace pas sa vérification du reçu Wave ou Orange Money.'
+    : 'Vérifiez vos coordonnées. Vous pouvez valider les informations, déclarer l’acompte ou confirmer l’envoi du message WhatsApp.';
   document.getElementById('legalBody').innerHTML = `
-    <div class="notice notice-success"><b>Commande ${esc(order.ref || order.id)} enregistrée.</b><br>Le vendeur la voit dans son espace vendeur.</div>
+    ${notice}
     <p><b>Total :</b> ${fmt(order.total)}<br><b>Mode :</b> ${esc(order.method)}</p>
     ${deposit > 0 ? `<p><b>Acompte (50 %) :</b> ${fmt(deposit)}<br><b>Statut :</b> ${paymentStatusLabel(depositStatus)}<br><b>Solde à la livraison :</b> ${fmt(order.remaining)}<br><b>Statut du solde :</b> ${paymentStatusLabel(remainingStatus)}</p>` : `<p><b>À payer à la livraison :</b> ${fmt(order.total)}</p>`}
-    <p class="summary-note">Une déclaration indique au vendeur que vous avez payé, mais ne remplace pas sa vérification du reçu Wave ou Orange Money. Après la déclaration, WhatsApp s’ouvre avec le message : envoyez-le pour notifier le vendeur.</p>
+    <p class="summary-note">${note}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-      ${canDeclareDeposit ? `<button class="primary-btn" onclick="declareOrderPayment('deposit')">J’ai payé l’acompte</button>` : ''}
-      ${canDeclareRemaining ? `<button class="primary-btn" onclick="declareOrderPayment('remaining')">J’ai payé le solde</button>` : ''}
+      ${!validated ? `
+        <button class="primary-btn" onclick="validateDraftOrder('info')">Valider mes informations</button>
+        ${deposit > 0 ? `<button class="primary-btn" onclick="validateDraftOrder('deposit')">J’ai payé l’acompte</button>` : ''}
+        <button class="secondary-btn" onclick="openOrderWhatsApp()">Ouvrir WhatsApp</button>
+        <button class="secondary-btn" onclick="validateDraftOrder('whatsapp')">J’ai envoyé le message WhatsApp</button>
+      ` : `
+        ${canDeclareDeposit ? `<button class="primary-btn" onclick="declareOrderPayment('deposit')">J’ai payé l’acompte</button>` : ''}
+        ${canDeclareRemaining ? `<button class="primary-btn" onclick="declareOrderPayment('remaining')">${deposit > 0 ? 'J’ai payé le solde' : 'J’ai payé à la livraison'}</button>` : ''}
+        <button class="secondary-btn" onclick="openOrderWhatsApp()">Envoyer la notification WhatsApp</button>
+      `}
       <a class="secondary-btn" href="${esc(currentOrderDestination)}" target="_blank" rel="noopener">${paymentLabel}</a>
-      <button class="secondary-btn" onclick="openOrderWhatsApp()">Envoyer la notification WhatsApp</button>
     </div>`;
   document.getElementById('legalOverlay').classList.add('open');
 }
 async function declareOrderPayment(part = 'deposit'){
   const order = currentOrder;
-  if(!order?.id || !order.customerKey) return toast('Clé de commande introuvable — refaites la commande');
+  if(!order) return;
+  if(!isOrderValidated(order)){
+    if(part === 'deposit') return validateDraftOrder('deposit');
+    return toast('Validez d’abord la commande avant de déclarer le solde');
+  }
+  if(!order.id || !order.customerKey) return toast('Clé de commande introuvable — refaites la commande');
   try{
-    await storeApi('declare-payment', { id:order.id, customerKey:order.customerKey, part });
+    const result = await storeApi('declare-payment', { id:order.id, customerKey:order.customerKey, part });
     const statusKey = part === 'remaining' ? 'remaining_status' : 'deposit_status';
     const dateKey = part === 'remaining' ? 'remaining_declared_at' : 'deposit_declared_at';
     order[statusKey] = 'declared'; order[dateKey] = new Date().toISOString();
+    if(result.validatedAt) order.validated_at = result.validatedAt;
+    if(result.validationSource) order.validation_source = result.validationSource;
     const local = state.orders.find(o => o.id === order.id);
-    if(local) Object.assign(local, { [statusKey]:'declared', [dateKey]:order[dateKey] });
+    if(local) Object.assign(local, {
+      [statusKey]:'declared', [dateKey]:order[dateKey],
+      validated_at:order.validated_at, validation_source:order.validation_source
+    });
     writeLocalCache(); renderAccount(); showOrderConfirmation(order, currentOrderDestination);
     toast('Paiement déclaré au vendeur');
     openOrderWhatsApp(order);
   }catch(e){
+    if(e.code === 'customer_info_required'){
+      closeLegal(); go('account'); return toast('Complétez vos coordonnées avant de déclarer le paiement');
+    }
     toast(e.code === 'invalid_order_key' ? 'Cette commande ne peut plus être déclarée' : 'Déclaration impossible — réessayez');
   }
 }
-async function submitCustomerOrder(items, method, direct = false){
+function createOrderDraft(items, method, direct = false){
+  const cu = { ...(state.customer || {}) };
+  const safeItems = items.map(i => {
+    const p = state.products.find(x => x.id === i.productId);
+    return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0) };
+  });
+  const total = safeItems.reduce((sum, i) => sum + Number(i.price || 0) * (Number(i.qty) || 1), 0);
+  const deposit = depositAmount(method, total);
+  return {
+    id:'draft-' + Date.now() + '-' + Math.random().toString(36).slice(2,8), ref:'Brouillon', customerKey:'',
+    date:new Date().toISOString(), items:safeItems, total, deposit, remaining:total - deposit, method,
+    deposit_status:'pending', remaining_status:'pending', customer:cu, direct,
+    draft:true, validated_at:null, validation_source:null
+  };
+}
+async function validateDraftOrder(source){
+  const draft = currentOrder;
+  if(!draft || isOrderValidated(draft) || validationInProgress) return;
+  if(!['info','deposit','whatsapp'].includes(source)) return;
+  if(source === 'whatsapp' && !draft.whatsappOpened) return toast('Ouvrez WhatsApp et envoyez le message avant de confirmer');
+  if(!customerInfoComplete()){
+    closeLegal(); go('account');
+    return toast('Complétez nom, téléphone, adresse et ville avant de valider');
+  }
+  if(source === 'deposit' && !isMobileMoneyMethod(draft.method)) return toast('L’acompte concerne Wave ou Orange Money');
+  validationInProgress = true;
+  try{
+    const order = await submitCustomerOrder(draft.items, draft.method, draft.direct, source);
+    if(!order.direct && state.cart.length){ state.cart = []; save(false); }
+    closeDirectOrder();
+    currentOrder = order;
+    showOrderConfirmation(order, paymentUrlForOrder(order));
+    toast(source === 'deposit' ? 'Commande validée et acompte déclaré au vendeur' : 'Commande validée et transmise au vendeur');
+  }catch(e){
+    console.error('Validation impossible:', e);
+    if(e.code === 'customer_info_required'){
+      closeLegal(); go('account'); toast('Complétez vos coordonnées avant de valider');
+    }else{
+      toast(e.code === 'network_error' ? 'Connexion impossible — le brouillon est conservé' : 'Validation impossible — réessayez');
+    }
+  }finally{ validationInProgress = false; }
+}
+async function submitCustomerOrder(items, method, direct = false, validationSource = 'info'){
   const cu = state.customer || {};
+  if(!['info','deposit','whatsapp'].includes(validationSource)) throw new Error('invalid_validation_source');
+  if(!customerInfoComplete(cu)){
+    const error = new Error('customer_info_required'); error.code = 'customer_info_required'; throw error;
+  }
+  if(validationSource === 'deposit' && !isMobileMoneyMethod(method)){
+    const error = new Error('deposit_required'); error.code = 'deposit_required'; throw error;
+  }
   const result = await storeApi('submit-order', { order:{
-    items, method,
+    items, method, validation_source:validationSource,
     customer_name:cu.name || '', customer_phone:cu.phone || '',
     customer_address:cu.address || '', customer_city:cu.city || ''
   } });
@@ -1897,8 +1987,12 @@ async function submitCustomerOrder(items, method, direct = false){
     id:result.id, ref:result.ref, customerKey:result.customerKey,
     date:new Date().toISOString(), items:safeItems,
     total:result.total, deposit:result.deposit, remaining:result.remaining, method:result.method,
-    deposit_status:'pending', remaining_status:'pending',
-    customer:{ name:cu.name || '', phone:cu.phone || '', address:cu.address || '', city:cu.city || '' }, direct
+    deposit_status:result.depositStatus || (validationSource === 'deposit' ? 'declared' : 'pending'),
+    remaining_status:result.remainingStatus || 'pending',
+    validated_at:result.validatedAt || new Date().toISOString(),
+    validation_source:result.validationSource || validationSource,
+    customer:{ name:cu.name || '', phone:cu.phone || '', address:cu.address || '', city:cu.city || '' },
+    direct, draft:false
   };
   state.orders.unshift(order);
   writeLocalCache(); renderAccount();
@@ -1907,7 +2001,6 @@ async function submitCustomerOrder(items, method, direct = false){
 function openPaymentForOrder(order){
   currentOrderDestination = paymentUrlForOrder(order);
   showOrderConfirmation(order, currentOrderDestination);
-  window.open(currentOrderDestination, '_blank', 'noopener');
 }
 function renderCart(){
   const el = document.getElementById('view-cart');
@@ -1965,7 +2058,7 @@ function renderCart(){
             <span>Total<strong>${fmt(total)}</strong></span>
             <button class="primary-btn" onclick="confirmCheckout()">COMMANDER</button>
           </div>
-          <p class="summary-note">Wave et Orange Money : payez ${fmt(selectedDeposit)} à la commande, puis ${fmt(total - selectedDeposit)} à la livraison. La commande et sa référence sont enregistrées avant le paiement.</p>
+          <p class="summary-note">Wave et Orange Money : 50 % à la commande et 50 % à la livraison. La commande ne sera transmise au vendeur qu’après votre validation.</p>
         </div>
         <div class="contact-payment-panel">
           <h3>Contact & paiement</h3>
@@ -2034,16 +2127,16 @@ async function checkout(method, displayMethod){
   if(!items.length) return toast('Le catalogue doit être rechargé avant de commander');
   checkoutInProgress = true;
   try{
-    const label = displayMethod || (method === 'delivery' ? 'Paiement à la livraison' : method);
-    const order = await submitCustomerOrder(items, label, false);
-    state.cart = [];
-    save(false);
-    openPaymentForOrder(order);
-    if(/wave/i.test(order.method)) copyWaveMessage();
-    else if(/orange/i.test(order.method)) copyPhone(paymentNumber('Orange Money'), 'Orange Money');
+    const label = /wave/i.test(method) ? 'Wave Money'
+      : /orange/i.test(method) ? 'Orange Money'
+      : /whatsapp/i.test(method) ? 'WhatsApp' : 'Paiement à la livraison';
+    // Aucun appel serveur à ce stade : le panier et le brouillon restent locaux.
+    const draft = createOrderDraft(items, label, false);
+    currentOrder = draft;
+    showOrderConfirmation(draft);
   }catch(e){
-    console.error('Commande impossible:', e);
-    toast(e.code === 'network_error' ? 'Connexion impossible — votre panier est conservé' : 'Commande refusée — vérifiez le catalogue et réessayez');
+    console.error('Brouillon impossible:', e);
+    toast('Impossible de préparer la commande — vérifiez le catalogue');
   }finally{
     checkoutInProgress = false;
   }
@@ -2051,11 +2144,13 @@ async function checkout(method, displayMethod){
 function resumeOrder(id){
   const order = state.orders.find(o => String(o.id || '') === String(decodeURIComponent(id)));
   if(!order) return toast('Commande introuvable sur cet appareil');
+  if(!isOrderValidated(order)) return toast('Cette commande est encore un brouillon non validé');
   showOrderConfirmation(order, paymentUrlForOrder(order));
 }
 function renderAccount(){
   const cu = state.customer || {}, c = state.config;
-  const ordersHtml = state.orders.length ? state.orders.slice(0,8).map(o => {
+  const visibleOrders = state.orders.filter(isOrderValidated);
+  const ordersHtml = visibleOrders.length ? visibleOrders.slice(0,8).map(o => {
     const status = Number(o.deposit) > 0 ? paymentStatusLabel(o.deposit_status) : 'Enregistrée';
     const details = o.id ? `<button class="secondary-btn" onclick="resumeOrder('${encodeURIComponent(String(o.id))}')">Détails</button>` : '';
     return `<div class="order-row"><div><strong>${esc(o.method)} · ${fmt(o.total)}</strong><span>${esc(o.ref || o.date || '')} · ${(o.items || []).reduce((a,b) => a + (Number(b.qty) || 0),0)} article(s)</span></div><span>${status}</span>${details}</div>`;
@@ -2072,7 +2167,7 @@ function renderAccount(){
           <div class="field full"><label>Ville</label><input class="input" value="${esc(cu.city)}" placeholder="Dakar" oninput="setCustomer('city',this.value)"></div>
         </div>
       </div>
-      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}<p class="summary-note">Le vendeur voit aussi les commandes dans son espace sécurisé.</p></div>
+      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}<p class="summary-note">Seules les commandes validées apparaissent ici. Le vendeur les voit aussi dans son espace sécurisé.</p></div>
     </div>
     <div class="panel" style="margin-top:16px">
       <h3>Contact & réseaux</h3>
@@ -2134,14 +2229,13 @@ async function confirmDirectOrder(){
   const items = [{ productId:p.id, name:p.name, size:directSize, qty:1, price:p.price }];
   checkoutInProgress = true;
   try{
-    const order = await submitCustomerOrder(items, label, true);
+    const draft = createOrderDraft(items, label, true);
     closeDirectOrder();
-    openPaymentForOrder(order);
-    if(/wave/i.test(order.method)) copyWaveMessage();
-    else if(/orange/i.test(order.method)) copyPhone(paymentNumber('Orange Money'), 'Orange Money');
+    currentOrder = draft;
+    showOrderConfirmation(draft);
   }catch(e){
-    console.error('Commande directe impossible:', e);
-    toast(e.code === 'network_error' ? 'Connexion impossible — réessayez' : 'Commande refusée — vérifiez le catalogue');
+    console.error('Brouillon direct impossible:', e);
+    toast('Impossible de préparer la commande — vérifiez le catalogue');
   }finally{
     checkoutInProgress = false;
   }
@@ -2293,7 +2387,8 @@ async function saveAdminCredentials(){
   if(password.length < 6) return toast('Mot de passe trop court (6 caractères minimum)');
   try{
     const result = await storeApi('save-credentials', { username, password }, true);
-    setDefaultCredentialsFlag(result.isDefault);
+    if(result.token) setAdminSession(result.token, result.isDefault);
+    else setDefaultCredentialsFlag(result.isDefault);
     usernameInput.value = '';
     passwordInput.value = '';
     renderSeller();
@@ -2384,7 +2479,7 @@ function adminOrderCard(o){
 function renderSellerOrders(box){
   box.innerHTML = `<div class="seller-inner">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><h3 style="margin:0">Commandes (${adminOrders.length})</h3><p class="summary-note">Les statuts et coordonnées sont synchronisés avec le serveur.</p></div><button class="secondary-btn" onclick="refreshSellerOrders()">Actualiser</button></div>
-    <p class="summary-note">WhatsApp ouvre une conversation préremplie : envoyez le message manuellement. Une déclaration client ne confirme pas le paiement sans votre vérification.</p>
+    <p class="summary-note">Seules les commandes validées par le client apparaissent ici. WhatsApp ouvre une conversation préremplie : envoyez le message manuellement. Une déclaration client ne confirme pas le paiement sans votre vérification.</p>
     ${adminOrders.length ? adminOrders.map(adminOrderCard).join('') : '<div class="seller-card"><p class="summary-note">Aucune commande pour le moment.</p></div>'}
   </div>`;
 }

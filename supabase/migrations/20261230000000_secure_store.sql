@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
 -- Colonnes ajoutées aux versions antérieures de la table.
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS customer_key text;
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS remaining_declared_at timestamptz;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS validated_at timestamptz;
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS validation_source text;
 CREATE UNIQUE INDEX IF NOT EXISTS orders_ref_idx ON public.orders (ref);
 CREATE UNIQUE INDEX IF NOT EXISTS orders_customer_key_idx ON public.orders (customer_key) WHERE customer_key IS NOT NULL;
 
@@ -94,6 +96,17 @@ WHERE (method ILIKE '%wave%' OR method ILIKE '%orange%')
   AND deposit = 0 AND remaining = 0 AND total > 0;
 UPDATE public.orders SET remaining = total
 WHERE deposit = 0 AND remaining = 0 AND total > 0;
+
+-- Les anciennes commandes n'avaient pas de clé client : ce sont des historiques
+-- déjà transmis au vendeur. Les nouveaux brouillons ont une clé client et restent
+-- invisibles dans list-orders tant que validated_at n'est pas renseigné.
+UPDATE public.orders
+SET validated_at = COALESCE(validated_at, created_at),
+    validation_source = COALESCE(validation_source, 'legacy')
+WHERE validated_at IS NULL AND customer_key IS NULL;
+
+CREATE INDEX IF NOT EXISTS orders_validated_idx ON public.orders (validated_at)
+WHERE validated_at IS NOT NULL;
 
 -- Mentions légales alignées sur le fonctionnement réel (acompte et serveur).
 UPDATE public."store-data"

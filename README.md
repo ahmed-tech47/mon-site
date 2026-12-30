@@ -7,10 +7,10 @@ Boutique statique (`index.html`) avec catalogue Supabase en lecture publique, es
 - Catalogue, catégories, favoris, panier et fiches articles.
 - **Paiement à la livraison uniquement** pour les nouvelles commandes : le montant total est payé à la réception.
 - Wave Money et Orange Money ne sont plus proposés dans le parcours client. Les anciennes commandes mobile money restent conservées pour l’historique et la gestion vendeur.
-- Le bouton **COMMANDER** ouvre une confirmation classique. Le client vérifie ses coordonnées dans **Mon compte**, puis utilise **Confirmer la commande**.
-- Avant cette confirmation, aucun appel `submit-order` n'est effectué et le panier est conservé. Après une commande du panier réussie, le panier est vidé ; une commande directe ne modifie pas le panier.
-- Après enregistrement, le client voit la référence et le montant à payer à la livraison. Il peut ouvrir une conversation WhatsApp préremplie vers le vendeur et doit envoyer le message manuellement.
-- L'historique **Mes commandes** ne contient que les commandes confirmées sur l'appareil.
+- Le bouton **COMMANDER** ouvre directement WhatsApp vers le numéro du vendeur, avec un message prérempli : nom et prénom, téléphone, quartier/adresse, ville, articles avec leurs liens, total et **paiement à la livraison intégrale à la réception**. Il n'y a plus d'écran « Confirmer votre commande ».
+- Si les coordonnées sont incomplètes, le client est redirigé vers **Mon compte** avant l'ouverture de WhatsApp.
+- La commande est également enregistrée via `submit-order` en arrière-plan. Après un enregistrement du panier réussi, le panier est vidé ; une commande directe ne modifie pas le panier. Si l'enregistrement échoue, WhatsApp reste ouvert et le panier est conservé.
+- Le client doit envoyer manuellement le message dans WhatsApp. L'historique **Mes commandes** contient les commandes enregistrées sur l'appareil.
 
 Il n'y a plus de bouton « J'ai payé l'acompte », de déclaration de solde ou de confirmation d'envoi WhatsApp par le client. Le vendeur vérifie lui-même tout paiement avant de le confirmer.
 
@@ -58,7 +58,7 @@ Le projet utilise l'URL Supabase et la clé publishable publiques dans `index.ht
 
 - Syntaxe JavaScript du fichier `index.html` et typage de la fonction.
 - Tests de la fonction avec catalogue et base simulés : autorisation, prix serveur, commande à la livraison, refus Wave/Orange Money, absence de déclaration client et changement d'identifiants.
-- Test DOM du parcours panier/direct → confirmation → historique client → espace vendeur.
+- Test DOM du parcours panier/direct → WhatsApp prérempli → historique client → espace vendeur, sans confirmation intermédiaire.
 - Vérifier les politiques RLS après chaque migration et tester la fonction déployée avant la mise en ligne.
 
 Pour éviter les anciennes versions en cache, configurez `Cache-Control: no-cache, must-revalidate` sur `index.html`.

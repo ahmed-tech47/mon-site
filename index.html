@@ -875,8 +875,8 @@ const DEFAULT_STATE = {
   orders:[]
 };
 
-let state, activeCat = 'all', photoIdx = {}, modalProductId = null, modalSize = 'Unique';
-let adminOrders = [], currentOrder = null, checkoutInProgress = false, validationInProgress = false;
+let state, activeCat = 'all', photoIdx = {}, modalProductId = null, modalSize = 'Unique', lastProductRoute = '';
+let adminOrders = [], checkoutInProgress = false;
 let editingProductId = null, productDraft = null, sellerCurrentTab = 'config';
 let directProductId = null, directSize = 'Unique';
 let editorialIndex = 0, editorialTimer = null;
@@ -1143,7 +1143,7 @@ async function migrateImagesToStorage(){
     toast('Échec de la migration — vérifiez votre session et la connexion');
   }
 }
-async function storeApi(action, data = {}, requireAdmin = false){
+async function storeApi(action, data = {}, requireAdmin = false, keepalive = false){
   const payload = { ...data, action };
   if(requireAdmin) payload.token = getAdminToken();
   let response;
@@ -1151,7 +1151,8 @@ async function storeApi(action, data = {}, requireAdmin = false){
     response = await withTimeout(fetch(SUPABASE_FN, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      keepalive
     }), SYNC_TIMEOUT_MS);
   }catch(e){
     const error = new Error('network_error');
@@ -1239,6 +1240,7 @@ async function loadFromSupabase(){
   } finally {
     isCloudLoading = false;
     renderClient();
+    openProductFromUrl();
     await preloadCriticalImages();
     hideBootLoader();
     if(getAdminToken()){
@@ -1772,8 +1774,6 @@ function changeQty(key, d){
 }
 function removeCart(key){ state.cart = state.cart.filter(i => i.key !== key); save(false); }
 function cartTotal(){ return state.cart.reduce((s,i) => { const p = state.products.find(x => x.id === i.productId); return s + (p ? p.price * i.qty : 0); }, 0); }
-function isMobileMoneyMethod(method){ return /wave|orange/i.test(String(method || '')); }
-function depositAmount(method, total){ return isMobileMoneyMethod(method) ? Math.round((Number(total) || 0) / 2) : 0; }
 function isOrderValidated(order){
   if(!order || order.draft) return false;
   if(Object.prototype.hasOwnProperty.call(order,'validated_at')) return Boolean(order.validated_at);
@@ -1793,20 +1793,23 @@ function orderItemsFromCart(){
     return p ? { productId:p.id, name:p.name, size:i.size, qty:i.qty, price:p.price } : null;
   }).filter(Boolean);
 }
-function orderText(method, order = null){
+function orderText(order = null){
   const c = state.config, cu = order?.customer || state.customer || {};
   const items = order?.items || orderItemsFromCart();
   const total = Number(order?.total ?? cartTotal()) || 0;
-  const deposit = Number(order?.deposit ?? depositAmount(method, total)) || 0;
-  const remaining = Number(order?.remaining ?? (total - deposit)) || 0;
-  let txt = `🛍️ *${c.shopName}* — ${order?.ref ? 'Commande ' + order.ref : 'Nouvelle commande'}\n────────────────────\n`;
-  items.forEach(i => { txt += `• ${i.name} | Taille : ${i.size} ×${i.qty} = ${fmt(i.price * i.qty)}\n`; });
-  txt += `────────────────────\n💰 *Total : ${fmt(total)}*\n💳 Mode : ${method}\n`;
-  if(deposit > 0) txt += `📥 *Acompte à la commande : ${fmt(deposit)}*\n📦 *Solde à la livraison : ${fmt(remaining)}*\n`;
-  else txt += `💵 *À payer à la livraison : ${fmt(total)}*\n`;
-  if(cu.name) txt += `👤 ${cu.name}\n`;
-  if(cu.phone) txt += `📞 ${cu.phone}\n`;
-  if(cu.address || cu.city) txt += `📍 ${[cu.address,cu.city].filter(Boolean).join(', ')}\n`;
+  let txt = `🛍️ *${c.shopName}* — ${order?.ref ? 'Commande ' + order.ref : 'Nouvelle commande'}\n────────────────────\n🧾 *Récapitulatif de la commande*\n`;
+  items.forEach(i => {
+    txt += `• ${i.name} | Taille : ${i.size} ×${i.qty} = ${fmt(i.price * i.qty)}\n`;
+    if(i.productId) txt += `🔗 ${productUrl(i.productId)}\n`;
+  });
+  txt += `────────────────────\n`;
+  txt += `👤 *Nom et prénom : ${cu.name || ''}*\n`;
+  txt += `📞 *Téléphone : ${cu.phone || ''}*\n`;
+  txt += `📍 *Quartier / adresse de livraison : ${cu.address || ''}*\n`;
+  txt += `🏙️ *Ville : ${cu.city || ''}*\n`;
+  txt += `💰 *Total : ${fmt(total)}*\n`;
+  txt += `💵 *Paiement à la livraison intégrale*\n`;
+  txt += `📦 *À payer à la réception : ${fmt(total)}*\n`;
   return txt;
 }
 function adminOrderText(o){
@@ -1819,45 +1822,7 @@ function adminOrderText(o){
   if(o.customer_address || o.customer_city) txt += `📍 ${[o.customer_address,o.customer_city].filter(Boolean).join(', ')}\n`;
   return txt;
 }
-function openOrderWhatsApp(order = currentOrder){
-  if(!order || !isOrderValidated(order)) return toast('Confirmez la commande avant d’envoyer le récapitulatif');
-  const details = order.customer ? orderText(order.method, order) : adminOrderText(order);
-  const message = `🛍️ *Nouvelle commande* — ${state.config.shopName}\n${details}`;
-  window.open(waLink(state.config.phones.whatsapp, message), '_blank', 'noopener');
-  toast('WhatsApp ouvert. Envoyez le message manuellement.');
-}
-function showOrderConfirmation(order){
-  currentOrder = order;
-  const validated = isOrderValidated(order);
-  document.getElementById('legalTitle').textContent = validated ? 'Commande enregistrée' : 'Confirmer votre commande';
-  if(!validated){
-    document.getElementById('legalBody').innerHTML = `
-      <div class="notice"><b>Vérifiez votre commande.</b><br>Le paiement se fait à la livraison.</div>
-      <p><b>Total :</b> ${fmt(order.total)}<br><b>Mode :</b> Paiement à la livraison</p>
-      <p class="summary-note">Vérifiez vos coordonnées dans Mon compte, puis confirmez la commande.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <button class="primary-btn" onclick="confirmPendingOrder()">Confirmer la commande</button>
-        <button class="secondary-btn" onclick="closeLegal()">Annuler</button>
-      </div>`;
-  }else{
-    const deposit = Number(order.deposit) || 0;
-    const legacyPayment = deposit > 0 || /wave|orange/i.test(String(order.method || ''));
-    const amount = deposit > 0
-      ? `<p><b>Acompte :</b> ${fmt(deposit)}<br><b>Solde à la livraison :</b> ${fmt(order.remaining)}</p>`
-      : `<p><b>À payer à la livraison :</b> ${fmt(order.total)}</p>`;
-    const note = legacyPayment ? 'Le vendeur gère le suivi de ce paiement.' : 'Le montant total sera à payer à la réception.';
-    document.getElementById('legalBody').innerHTML = `
-      <div class="notice notice-success"><b>Commande ${esc(order.ref || order.id)} enregistrée.</b><br>Le vendeur peut maintenant la consulter.</div>
-      <p><b>Total :</b> ${fmt(order.total)}<br><b>Mode :</b> ${esc(order.method || 'Paiement à la livraison')}</p>
-      ${amount}
-      <p class="summary-note">${note} Vous pouvez envoyer le récapitulatif au vendeur sur WhatsApp.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <button class="secondary-btn" onclick="openOrderWhatsApp()">Envoyer la notification WhatsApp</button>
-      </div>`;
-  }
-  document.getElementById('legalOverlay').classList.add('open');
-}
-function createPendingOrder(items, direct = false){
+function createCustomerOrder(items, direct = false){
   const cu = { ...(state.customer || {}) };
   const safeItems = items.map(i => {
     const p = state.products.find(x => x.id === i.productId);
@@ -1865,70 +1830,85 @@ function createPendingOrder(items, direct = false){
   });
   const total = safeItems.reduce((sum, i) => sum + Number(i.price || 0) * (Number(i.qty) || 1), 0);
   return {
-    id:'pending-' + Date.now() + '-' + Math.random().toString(36).slice(2,8), ref:'',
-    date:new Date().toISOString(), items:safeItems, total, deposit:0, remaining:total,
-    method:'Paiement à la livraison', deposit_status:'pending', remaining_status:'pending',
-    customer:cu, direct, draft:true, validated_at:null, validation_source:null
+    items:safeItems, total, deposit:0, remaining:total,
+    method:'Paiement à la livraison', customer:cu, direct
   };
 }
-async function confirmPendingOrder(){
-  const pending = currentOrder;
-  if(!pending || isOrderValidated(pending) || validationInProgress) return;
-  if(!customerInfoComplete()){
-    closeLegal(); go('account');
-    return toast('Complétez vos coordonnées dans Mon compte avant de confirmer');
-  }
-  validationInProgress = true;
-  try{
-    const order = await submitCustomerOrder(pending.items, pending.direct);
-    if(!order.direct && state.cart.length){
-      state.cart = [];
-      writeLocalCache();
-      renderClient();
-    }
-    closeDirectOrder();
-    currentOrder = order;
-    showOrderConfirmation(order);
-    toast('Commande envoyée au vendeur');
-  }catch(e){
-    console.error('Commande impossible:', e);
-    if(e.code === 'customer_info_required'){
-      closeLegal(); go('account'); toast('Complétez vos coordonnées dans Mon compte avant de confirmer');
-    }else if(e.code === 'payment_method_unavailable'){
-      toast('Ce mode de paiement n’est plus disponible. Choisissez le paiement à la livraison');
-    }else{
-      toast(e.code === 'network_error' ? 'Connexion impossible — votre panier est conservé' : 'Commande impossible — réessayez');
-    }
-  }finally{ validationInProgress = false; }
-}
-async function submitCustomerOrder(items, direct = false){
-  const cu = state.customer || {};
+async function submitCustomerOrder(order){
+  const cu = order.customer || state.customer || {};
   if(!customerInfoComplete(cu)){
     const error = new Error('customer_info_required'); error.code = 'customer_info_required'; throw error;
   }
   const result = await storeApi('submit-order', { order:{
-    items, method:'Paiement à la livraison', validation_source:'info',
+    items:order.items, method:'Paiement à la livraison',
     customer_name:cu.name || '', customer_phone:cu.phone || '',
     customer_address:cu.address || '', customer_city:cu.city || ''
-  } });
-  const safeItems = (Array.isArray(result.items) ? result.items : items).map(i => {
+  } }, false, true);
+  const safeItems = (Array.isArray(result.items) ? result.items : order.items).map(i => {
     const p = state.products.find(x => x.id === i.productId);
     return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0) };
   });
-  const order = {
+  const saved = {
     id:result.id, ref:result.ref,
     date:new Date().toISOString(), items:safeItems,
-    total:result.total, deposit:result.deposit || 0, remaining:result.remaining ?? result.total,
+    total:result.total, deposit:0, remaining:result.remaining ?? result.total,
     method:result.method || 'Paiement à la livraison',
     deposit_status:'pending', remaining_status:result.remainingStatus || 'pending',
     validated_at:result.validatedAt || new Date().toISOString(),
-    validation_source:result.validationSource || 'info',
     customer:{ name:cu.name || '', phone:cu.phone || '', address:cu.address || '', city:cu.city || '' },
-    direct, draft:false
+    direct:Boolean(order.direct)
   };
-  state.orders.unshift(order);
+  state.orders.unshift(saved);
   writeLocalCache(); renderAccount();
-  return order;
+  return saved;
+}
+function openWhatsAppOrder(order){
+  const url = waLink(state.config.phones.whatsapp, orderText(order));
+  let popup = null;
+  try{
+    popup = window.open(url, '_blank');
+    if(popup) popup.opener = null;
+  }catch(e){ popup = null; }
+  return { url, popup };
+}
+async function startWhatsAppCheckout(items, direct = false){
+  if(checkoutInProgress) return;
+  if(!customerInfoComplete()){
+    closeDirectOrder();
+    go('account');
+    return toast('Complétez votre nom, téléphone, quartier et adresse dans Mon compte, puis recommandez');
+  }
+  const order = createCustomerOrder(items, direct);
+  if(!order.items.length || order.total <= 0) return toast('Le catalogue doit être rechargé avant de commander');
+  if(!waNum(state.config.phones.whatsapp)) return toast('Le numéro WhatsApp du vendeur n’est pas configuré');
+  checkoutInProgress = true;
+  try{
+    // Ouverture dans le geste du clic : aucun écran de confirmation intermédiaire.
+    const { url, popup } = openWhatsAppOrder(order);
+    closeDirectOrder();
+    if(!popup){
+      // Si le navigateur bloque la nouvelle fenêtre, WhatsApp s'ouvre dans le même onglet.
+      window.location.href = url;
+    }
+    const saved = await submitCustomerOrder(order);
+    if(!direct && state.cart.length){
+      state.cart = [];
+      writeLocalCache();
+      renderClient();
+    }
+    if(popup) toast(`Commande ${saved.ref || ''} enregistrée. Dans WhatsApp, appuyez sur Envoyer.`);
+  }catch(e){
+    console.error('Enregistrement de la commande impossible:', e);
+    if(e.code === 'customer_info_required'){
+      go('account'); toast('Complétez vos coordonnées dans Mon compte');
+    }else if(e.code === 'payment_method_unavailable'){
+      toast('Paiement à la livraison intégrale uniquement. WhatsApp est ouvert avec le récapitulatif');
+    }else{
+      toast(e.code === 'network_error'
+        ? 'WhatsApp ouvert, mais commande non enregistrée — votre panier est conservé'
+        : 'WhatsApp ouvert, mais enregistrement impossible — réessayez');
+    }
+  }finally{ checkoutInProgress = false; }
 }
 function renderCart(){
   const el = document.getElementById('view-cart');
@@ -1974,7 +1954,7 @@ function renderCart(){
             <span>Total<strong>${fmt(total)}</strong></span>
             <button class="primary-btn" onclick="checkout()">COMMANDER</button>
           </div>
-          <p class="summary-note">Vous paierez ${fmt(total)} à la livraison. Après confirmation, vous pourrez envoyer le récapitulatif au vendeur sur WhatsApp.</p>
+          <p class="summary-note">COMMANDER ouvre WhatsApp avec le récapitulatif et les liens des articles. Vous paierez ${fmt(total)} en totalité à la réception.</p>
         </div>
       </div>
     </div>`;
@@ -1991,36 +1971,19 @@ function copyText(text, label){
   }
 }
 function copyPhone(num, label){ copyText(num, label); }
-async function checkout(){
+function checkout(){
   if(checkoutInProgress) return;
   if(!state.cart.length) return toast('Votre panier est vide');
   const items = orderItemsFromCart();
   if(!items.length) return toast('Le catalogue doit être rechargé avant de commander');
-  checkoutInProgress = true;
-  try{
-    const pending = createPendingOrder(items, false);
-    currentOrder = pending;
-    showOrderConfirmation(pending);
-  }catch(e){
-    console.error('Préparation de la commande impossible:', e);
-    toast('Impossible de préparer la commande — vérifiez le catalogue');
-  }finally{
-    checkoutInProgress = false;
-  }
-}
-function resumeOrder(id){
-  const order = state.orders.find(o => String(o.id || '') === String(decodeURIComponent(id)));
-  if(!order) return toast('Commande introuvable sur cet appareil');
-  if(!isOrderValidated(order)) return toast('Cette commande n’est pas disponible');
-  showOrderConfirmation(order);
+  return startWhatsAppCheckout(items, false);
 }
 function renderAccount(){
   const cu = state.customer || {}, c = state.config;
   const visibleOrders = state.orders.filter(isOrderValidated);
   const ordersHtml = visibleOrders.length ? visibleOrders.slice(0,8).map(o => {
-    const status = Number(o.deposit) > 0 ? paymentStatusLabel(o.deposit_status) : 'Enregistrée';
-    const details = o.id ? `<button class="secondary-btn" onclick="resumeOrder('${encodeURIComponent(String(o.id))}')">Détails</button>` : '';
-    return `<div class="order-row"><div><strong>${esc(o.method)} · ${fmt(o.total)}</strong><span>${esc(o.ref || o.date || '')} · ${(o.items || []).reduce((a,b) => a + (Number(b.qty) || 0),0)} article(s)</span></div><span>${status}</span>${details}</div>`;
+    const status = Number(o.deposit) > 0 ? paymentStatusLabel(o.deposit_status) : 'Enregistrée · à payer à la réception';
+    return `<div class="order-row"><div><strong>${esc(o.method)} · ${fmt(o.total)}</strong><span>${esc(o.ref || o.date || '')} · ${(o.items || []).reduce((a,b) => a + (Number(b.qty) || 0),0)} article(s)</span></div><span>${status}</span></div>`;
   }).join('') : `<p class="summary-note">Aucune commande enregistrée sur cet appareil.</p>`;
   document.getElementById('view-account').innerHTML = `
     <h2 class="page-title">Mon compte</h2>
@@ -2030,11 +1993,11 @@ function renderAccount(){
         <div class="form-grid">
           <div class="field full"><label>Nom complet</label><input class="input" value="${esc(cu.name)}" placeholder="Votre nom" oninput="setCustomer('name',this.value)"></div>
           <div class="field full"><label>Téléphone</label><input class="input" value="${esc(cu.phone)}" placeholder="+221 ..." oninput="setCustomer('phone',this.value)"></div>
-          <div class="field full"><label>Adresse de livraison</label><input class="input" value="${esc(cu.address)}" placeholder="Quartier, rue..." oninput="setCustomer('address',this.value)"></div>
+          <div class="field full"><label>Quartier / adresse de livraison</label><input class="input" value="${esc(cu.address)}" placeholder="Ex. Médina, rue 6" oninput="setCustomer('address',this.value)"></div>
           <div class="field full"><label>Ville</label><input class="input" value="${esc(cu.city)}" placeholder="Dakar" oninput="setCustomer('city',this.value)"></div>
         </div>
       </div>
-      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}<p class="summary-note">Les commandes confirmées apparaissent ici sur cet appareil.</p></div>
+      <div class="panel"><h3>Mes commandes</h3>${ordersHtml}<p class="summary-note">Les commandes enregistrées apparaissent ici sur cet appareil. COMMANDER ouvre WhatsApp avec le récapitulatif à envoyer au vendeur.</p></div>
     </div>
     <div class="panel" style="margin-top:16px">
       <h3>Contact & réseaux</h3>
@@ -2082,29 +2045,34 @@ function renderDirectOrder(){
       <span class="payment-copy"><span class="payment-name">Paiement à la livraison</span><span class="payment-desc">Le montant total est payé à la réception</span><span class="payment-amount">${fmt(directAmount())}</span></span>
       <span class="payment-visual">${paymentVisual()}</span>
     </div>
-    <p class="summary-note">Le panier existant n'est pas modifié. Le total sera à payer à la réception.</p>`;
+    <p class="summary-note">COMMANDER ouvre WhatsApp avec le récapitulatif et le lien de l'article. Le panier existant n'est pas modifié ; le total est à payer en totalité à la réception.</p>`;
   document.getElementById('directCheckoutBar').innerHTML = `<div class="direct-total"><span>Total</span><strong>${fmt(directAmount())}</strong></div><button class="primary-btn direct-confirm" onclick="confirmDirectOrder()">COMMANDER</button>`;
 }
 function selectDirectSize(size){ directSize = size; renderDirectOrder(); }
 function closeDirectOrder(){ document.getElementById('directOverlay').classList.remove('open'); }
-async function confirmDirectOrder(){
+function confirmDirectOrder(){
   if(checkoutInProgress) return;
   const p = currentDirectProduct(); if(!p) return toast('Article introuvable');
   const items = [{ productId:p.id, name:p.name, size:directSize, qty:1, price:p.price }];
-  checkoutInProgress = true;
-  try{
-    const pending = createPendingOrder(items, true);
-    closeDirectOrder();
-    currentOrder = pending;
-    showOrderConfirmation(pending);
-  }catch(e){
-    console.error('Préparation de la commande directe impossible:', e);
-    toast('Impossible de préparer la commande — vérifiez le catalogue');
-  }finally{
-    checkoutInProgress = false;
-  }
+  return startWhatsAppCheckout(items, true);
 }
 
+function productUrl(productId){
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('product', String(productId));
+  return url.toString();
+}
+function openProductFromUrl(){
+  const id = new URLSearchParams(window.location.search).get('product');
+  if(!id){ lastProductRoute = ''; return; }
+  if(id === lastProductRoute) return;
+  const product = (state?.products || []).find(p => String(p.id) === String(id));
+  if(!product) return;
+  lastProductRoute = id;
+  openProduct(id);
+}
 function openProduct(id, keepSize = false){
   const p = state.products.find(x => x.id === id); if(!p) return;
   if(!keepSize || modalProductId !== id) modalSize = (p.sizes && p.sizes.length) ? p.sizes[0] : 'Unique';
@@ -2942,6 +2910,7 @@ function handleAdminRoute(){
   if(getAdminToken()) openSeller(); else setTimeout(openPin,180);
 }
 window.addEventListener('hashchange',handleAdminRoute);
+window.addEventListener('popstate',openProductFromUrl);
 
 function checkAppVersion(){
   const stored = safeGet(APP_VERSION_KEY);
@@ -2954,6 +2923,7 @@ function checkAppVersion(){
 load();
 applyAccentColor(state.config.accentColor || '');
 renderClient();
+openProductFromUrl();
 showIntro();
 initLargeTextReveals();
 initOverlayFocusTrap();

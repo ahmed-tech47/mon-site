@@ -303,6 +303,9 @@
   .payment-options{display:grid;gap:8px}
   .payment-card{position:relative;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:11px 10px;cursor:pointer;transition:border-color .16s,background .16s,transform .16s}
   .payment-card:hover{border-color:#9BD8FF;transform:translateY(-1px)}
+  button.payment-card{width:100%;font:inherit;color:inherit;text-align:left}
+  button.payment-card:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .payment-choice-list{display:grid;gap:8px}
   .payment-card.selected{border-color:var(--blue);background:var(--blue-soft)}
   .payment-card input{position:absolute;opacity:0;pointer-events:none}
   .radio-dot{width:17px;height:17px;border:2px solid #B8C4D0;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:#fff}
@@ -911,6 +914,7 @@ let state, activeCat = 'all', photoIdx = {}, modalProductId = null, modalSize = 
 let adminOrders = [], checkoutInProgress = false;
 let editingProductId = null, productDraft = null, sellerCurrentTab = 'config';
 let directProductId = null, directSize = 'Unique';
+let cartPayment = 'delivery', directPayment = 'delivery';
 let editorialIndex = 0, editorialTimer = null;
 let suppressPhotoClick = false;
 let toastTimer;
@@ -1703,7 +1707,7 @@ function productCard(p, eager = false){
       ${nav}
     </div>
     <div class="product-info">
-      <div class="product-cat">${esc(cat ? (cat.short || cat.name) : 'Boutique')} · ${esc(paymentLabel(p))}</div>
+      <div class="product-cat">${esc(cat ? (cat.short || cat.name) : 'Boutique')}</div>
       <button class="product-name" onclick="openProduct('${esc(p.id)}')">${esc(p.name)}</button>
       <div><span class="product-price">${fmt(p.price)}</span>${p.oldPrice ? `<span class="product-old">${fmt(p.oldPrice)}</span>` : ''}</div>
       <div class="product-bottom">
@@ -1828,7 +1832,7 @@ function paymentStatusLabel(status){
 function orderItemsFromCart(){
   return state.cart.map(i => {
     const p = state.products.find(x => x.id === i.productId);
-    return p ? { productId:p.id, name:p.name, size:i.size, qty:i.qty, price:p.price, paymentMethod:paymentCode(p) } : null;
+    return p ? { productId:p.id, name:p.name, size:i.size, qty:i.qty, price:p.price } : null;
   }).filter(Boolean);
 }
 function orderText(order = null){
@@ -1868,22 +1872,22 @@ function adminOrderText(o){
   if(o.customer_address || o.customer_city) txt += `📍 ${[o.customer_address,o.customer_city].filter(Boolean).join(', ')}\n`;
   return txt;
 }
-function createCustomerOrder(items, direct = false){
+
+function createCustomerOrder(items, direct = false, method = 'delivery'){
   const cu = { ...(state.customer || {}) };
+  const code = paymentCode(method);
   const safeItems = items.map(i => {
     const p = state.products.find(x => x.id === i.productId);
-    const paymentMethod = paymentCode(i.paymentMethod || p);
-    return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0), paymentMethod };
+    return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0) };
   });
   const total = safeItems.reduce((sum, i) => sum + Number(i.price || 0) * (Number(i.qty) || 1), 0);
-  const paymentMethods = [...new Set(safeItems.map(i => i.paymentMethod))];
   return {
     items:safeItems, total, deposit:0, remaining:total,
-    method:paymentMethods.length === 1 ? paymentLabel(paymentMethods[0]) : '',
-    paymentMethod:paymentMethods[0] || 'delivery', paymentMethods,
-    mixed:paymentMethods.length > 1, customer:cu, direct
+    method:paymentLabel(code), paymentMethod:code,
+    customer:cu, direct
   };
 }
+
 async function submitCustomerOrder(order){
   const cu = order.customer || state.customer || {};
   if(!customerInfoComplete(cu)){
@@ -1896,14 +1900,14 @@ async function submitCustomerOrder(order){
   } }, false, true);
   const safeItems = (Array.isArray(result.items) ? result.items : order.items).map(i => {
     const p = state.products.find(x => x.id === i.productId);
-    return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0), paymentMethod:paymentCode(i.paymentMethod || p) };
+    return { ...i, name:i.name || p?.name || 'Article', price:Number(i.price ?? p?.price ?? 0) };
   });
   const saved = {
     id:result.id, ref:result.ref,
     date:new Date().toISOString(), items:safeItems,
     total:result.total, deposit:0, remaining:result.remaining ?? result.total,
     method:result.method || order.method || PAYMENT_DELIVERY,
-    paymentMethod:result.paymentMethod || paymentCode(result.method || order.method),
+    paymentMethod:result.paymentMethod || order.paymentMethod || 'delivery',
     deposit_status:'pending', remaining_status:result.remainingStatus || 'pending',
     validated_at:result.validatedAt || new Date().toISOString(),
     customer:{ name:cu.name || '', phone:cu.phone || '', address:cu.address || '', city:cu.city || '' },
@@ -1922,17 +1926,17 @@ function openWhatsAppOrder(order){
   }
   return { url, popup };
 }
-async function startWhatsAppCheckout(items, direct = false){
+
+async function startWhatsAppCheckout(items, direct = false, method = 'delivery'){
   if(checkoutInProgress) return;
   if(!customerInfoComplete()){
     closeDirectOrder();
     go('account');
     return toast('Complétez votre nom, téléphone, quartier et adresse dans Mon compte, puis recommandez');
   }
-  const order = createCustomerOrder(items, direct);
+  const order = createCustomerOrder(items, direct, method);
   if(!order.items.length || order.total <= 0) return toast('Le catalogue doit être rechargé avant de commander');
-  if(order.mixed) return toast('Les articles ont des modes de paiement différents. Commandez-les séparément pour recevoir le bon message WhatsApp');
-  if(order.paymentMethod === 'wave' && !waveConfigured()) return toast('Configurez le numéro ou le lien Wave dans l’espace administrateur');
+  if(order.paymentMethod === 'wave' && !waveConfigured()) return toast('Wave n’est pas configuré : choisissez le paiement à la livraison');
   if(!waNum(state.config.phones.whatsapp)) return toast('Le numéro WhatsApp du vendeur n’est pas configuré');
   checkoutInProgress = true;
   try{
@@ -1954,10 +1958,8 @@ async function startWhatsAppCheckout(items, direct = false){
     console.error('Enregistrement de la commande impossible:', e);
     if(e.code === 'customer_info_required'){
       go('account'); toast('Complétez vos coordonnées dans Mon compte');
-    }else if(e.code === 'payment_method_mixed'){
-      toast('Les articles doivent être commandés séparément selon leur mode de paiement');
     }else if(e.code === 'payment_method_unavailable'){
-      toast('Ce mode de paiement n’est pas autorisé pour cet article. Vérifiez les réglages admin');
+      toast('Ce mode de paiement n’est pas disponible. Choisissez le paiement à la livraison ou vérifiez Wave dans l’espace vendeur');
     }else{
       toast(e.code === 'network_error'
         ? 'WhatsApp ouvert, mais commande non enregistrée — votre panier est conservé'
@@ -1965,29 +1967,40 @@ async function startWhatsAppCheckout(items, direct = false){
     }
   }finally{ checkoutInProgress = false; }
 }
-function cartPaymentCode(){
-  const methods = [...new Set(orderItemsFromCart().map(i => paymentCode(i.paymentMethod)))];
-  return methods.length === 1 ? methods[0] : 'mixed';
+
+function paymentOptionCard(code, selectedCode, handler){
+  const wave = code === 'wave';
+  const disabled = wave && !waveConfigured();
+  const selected = !disabled && selectedCode === code;
+  const name = wave ? PAYMENT_WAVE : PAYMENT_DELIVERY;
+  const desc = wave
+    ? (disabled ? 'Non disponible : Wave n’est pas encore configuré' : 'Payez le montant total par Wave ; le vendeur vérifiera la réception')
+    : 'Payez le montant total à la réception';
+  return `<button type="button" class="payment-card ${code} ${selected ? 'selected' : ''}" ${disabled ? 'disabled' : ''} aria-pressed="${selected}" onclick="${handler}('${code}')">
+    <span class="radio-dot"></span>
+    <span class="payment-copy"><span class="payment-name">${name}</span><span class="payment-desc">${desc}</span></span>
+    <span class="payment-visual">${wave ? waveVisual() : paymentVisual()}</span>
+  </button>`;
 }
+function paymentChoiceHTML(selectedCode, handler){
+  return `<div class="payment-choice-list">${paymentOptionCard('delivery', selectedCode, handler)}${paymentOptionCard('wave', selectedCode, handler)}</div>`;
+}
+function setCartPayment(code){ cartPayment = code === 'wave' && waveConfigured() ? 'wave' : 'delivery'; renderCart(); }
+function setDirectPayment(code){ directPayment = code === 'wave' && waveConfigured() ? 'wave' : 'delivery'; renderDirectOrder(); }
+
 function renderCart(){
   const el = document.getElementById('view-cart');
   if(!state.cart.length){
     el.innerHTML = `<h2 class="page-title">Mon panier</h2><div class="empty-state"><div class="empty-icon">🛒</div><h3>Votre panier est vide</h3><p>Ajoutez des articles pour commencer votre commande.</p><button class="primary-btn" onclick="go('shop')">Voir les articles</button></div>`;
     return;
   }
+  if(cartPayment === 'wave' && !waveConfigured()) cartPayment = 'delivery';
   const total = cartTotal();
-  const payment = cartPaymentCode();
-  const isWave = payment === 'wave', isMixed = payment === 'mixed';
-  const paymentName = isMixed ? 'Modes de paiement mélangés' : paymentLabel(payment);
-  const paymentDesc = isMixed
-    ? 'Commandez les articles séparément pour recevoir le bon message WhatsApp'
-    : isWave ? 'Virement Wave : le montant total sera à payer par Wave' : 'Le montant total est payé à la réception';
-  const dueLabel = isMixed ? 'Modes de paiement' : isWave ? 'À payer par Wave' : 'À payer à la livraison';
-  const note = isMixed
-    ? 'Les articles ont des modes de paiement différents. Retirez un article ou commandez-les séparément.'
-    : isWave
-      ? `COMMANDER ouvre WhatsApp avec les instructions Wave et les liens des articles. Le vendeur confirmera la réception du paiement de ${fmt(total)}.`
-      : `COMMANDER ouvre WhatsApp avec le récapitulatif et les liens des articles. Vous paierez ${fmt(total)} en totalité à la réception.`;
+  const isWave = cartPayment === 'wave';
+  const dueLabel = isWave ? 'À payer par Wave' : 'À payer à la livraison';
+  const note = isWave
+    ? `COMMANDER ouvre WhatsApp avec les instructions Wave et les liens des articles. Le vendeur confirmera la réception du paiement de ${fmt(total)}.`
+    : `COMMANDER ouvre WhatsApp avec le récapitulatif et les liens des articles. Vous paierez ${fmt(total)} en totalité à la réception.`;
   const items = state.cart.map(i => {
     const p = state.products.find(x => x.id === i.productId); if(!p) return '';
     const img = (p.images || [])[0] || FALLBACK_IMG;
@@ -1995,7 +2008,7 @@ function renderCart(){
       <img src="${esc(img)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" alt="${esc(p.name)}">
       <div class="cart-item-info">
         <div class="cart-item-name">${esc(p.name)}</div>
-        <div class="cart-item-meta">Taille : ${esc(i.size)} · ${esc(paymentLabel(p))}</div>
+        <div class="cart-item-meta">Taille : ${esc(i.size)}</div>
         <div class="cart-item-price">${fmt(p.price * i.qty)}</div>
         <div class="qty-control">
           <button class="qty-btn" onclick="changeQty('${esc(i.key)}',-1)" aria-label="Diminuer">−</button>
@@ -2008,23 +2021,20 @@ function renderCart(){
       </button>
     </div>`;
   }).join('');
-  el.innerHTML = `<div class="cart-heading"><div><span>Mon panier</span><h2>${state.cart.reduce((a,b) => a + b.qty,0)} article${state.cart.reduce((a,b) => a + b.qty,0) > 1 ? 's' : ''}</h2></div><button class="icon-btn" onclick="go('shop')" aria-label="Fermer le panier">×</button></div>
+  const count = state.cart.reduce((a,b) => a + b.qty,0);
+  el.innerHTML = `<div class="cart-heading"><div><span>Mon panier</span><h2>${count} article${count > 1 ? 's' : ''}</h2></div><button class="icon-btn" onclick="go('shop')" aria-label="Fermer le panier">×</button></div>
     <div class="cart-layout">
       <div>${items}</div>
       <div class="summary-card">
         <div class="summary-row"><span>Total de la commande</span><span class="summary-total">${fmt(total)}</span></div>
         <div class="summary-row"><span>${dueLabel}</span><strong>${fmt(total)}</strong></div>
         <div class="payment-section">
-          <div class="payment-heading"><h3>Paiement</h3><span>${isMixed ? 'Séparez les articles' : isWave ? 'Par Wave' : 'À la réception'}</span></div>
-          <div class="payment-card ${isWave ? 'wave' : 'delivery'} selected" style="cursor:default">
-            <span class="radio-dot"></span>
-            <span class="payment-copy"><span class="payment-name">${paymentName}</span><span class="payment-desc">${paymentDesc}</span><span class="payment-amount">${fmt(total)}</span></span>
-            <span class="payment-visual">${isWave ? waveVisual() : paymentVisual()}</span>
-          </div>
+          <div class="payment-heading"><h3>Paiement</h3><span>${isWave ? 'Par Wave' : 'À la réception'}</span></div>
+          ${paymentChoiceHTML(cartPayment, 'setCartPayment')}
           ${isWave ? wavePaymentLinkHTML() : ''}
           <div class="checkout-bottom-bar">
             <span>Total<strong>${fmt(total)}</strong></span>
-            <button class="primary-btn" onclick="checkout()" ${isMixed ? 'disabled' : ''}>COMMANDER</button>
+            <button class="primary-btn" onclick="checkout()">COMMANDER</button>
           </div>
           <p class="summary-note">${note}</p>
         </div>
@@ -2043,12 +2053,13 @@ function copyText(text, label){
   }
 }
 function copyPhone(num, label){ copyText(num, label); }
+
 function checkout(){
   if(checkoutInProgress) return;
   if(!state.cart.length) return toast('Votre panier est vide');
   const items = orderItemsFromCart();
   if(!items.length) return toast('Le catalogue doit être rechargé avant de commander');
-  return startWhatsAppCheckout(items, false);
+  return startWhatsAppCheckout(items, false, cartPayment);
 }
 function renderAccount(){
   const cu = state.customer || {}, c = state.config;
@@ -2105,32 +2116,31 @@ function startDirectOrder(id){
   renderDirectOrder();
   document.getElementById('directOverlay').classList.add('open');
 }
+
 function renderDirectOrder(){
   const p = currentDirectProduct(); if(!p){ closeDirectOrder(); return; }
+  if(directPayment === 'wave' && !waveConfigured()) directPayment = 'delivery';
   const imgs = (p.images || []).filter(Boolean), img = imgs[0] || FALLBACK_IMG;
   const sizes = p.sizes && p.sizes.length ? p.sizes : ['Unique'];
-  const isWave = paymentCode(p) === 'wave';
+  const isWave = directPayment === 'wave';
   document.getElementById('directOrderBody').innerHTML = `
     <div class="direct-product"><img src="${esc(img)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" alt="${esc(p.name)}"><div><h3>${esc(p.name)}</h3><p>Commande pour cet article uniquement</p><strong>${fmt(p.price)}</strong></div></div>
     <div class="field-label">Taille / Format</div>
     <div>${sizes.map(s => `<button class="size-btn ${s === directSize ? 'active' : ''}" onclick="selectDirectSize('${esc(s)}')">${esc(s)}</button>`).join('')}</div>
     <div class="field-label" style="margin-top:16px">Paiement</div>
-    <div class="payment-card ${isWave ? 'wave' : 'delivery'} selected" style="cursor:default">
-      <span class="radio-dot"></span>
-      <span class="payment-copy"><span class="payment-name">${paymentLabel(p)}</span><span class="payment-desc">${isWave ? 'Virement Wave : le montant total sera à payer par Wave' : 'Le montant total est payé à la réception'}</span><span class="payment-amount">${fmt(directAmount())}</span></span>
-      <span class="payment-visual">${isWave ? waveVisual() : paymentVisual()}</span>
-    </div>
+    ${paymentChoiceHTML(directPayment, 'setDirectPayment')}
     ${isWave ? wavePaymentLinkHTML() : ''}
     <p class="summary-note">COMMANDER ouvre WhatsApp avec le récapitulatif et le lien de l'article. Le panier existant n'est pas modifié ; ${isWave ? 'le total sera à payer par Wave et le vendeur confirmera la réception.' : 'le total est à payer en totalité à la réception.'}</p>`;
   document.getElementById('directCheckoutBar').innerHTML = `<div class="direct-total"><span>Total</span><strong>${fmt(directAmount())}</strong></div><button class="primary-btn direct-confirm" onclick="confirmDirectOrder()">COMMANDER</button>`;
 }
 function selectDirectSize(size){ directSize = size; renderDirectOrder(); }
 function closeDirectOrder(){ document.getElementById('directOverlay').classList.remove('open'); }
+
 function confirmDirectOrder(){
   if(checkoutInProgress) return;
   const p = currentDirectProduct(); if(!p) return toast('Article introuvable');
-  const items = [{ productId:p.id, name:p.name, size:directSize, qty:1, price:p.price, paymentMethod:paymentCode(p) }];
-  return startWhatsAppCheckout(items, true);
+  const items = [{ productId:p.id, name:p.name, size:directSize, qty:1, price:p.price }];
+  return startWhatsAppCheckout(items, true, directPayment);
 }
 
 function productUrl(productId){
@@ -2765,7 +2775,7 @@ function renderSellerProducts(box){
       const img = (p.images || [])[0] || FALLBACK_IMG;
       return `<div class="seller-product">
         <img src="${esc(img)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" alt="">
-        <div class="seller-product-info"><div class="seller-product-name">${esc(p.name)}</div><div class="seller-product-meta">${fmt(p.price)} · ${esc(cat?.short || '—')} · ${esc(paymentLabel(p))} · ${(p.images || []).length} photo(s)</div></div>
+        <div class="seller-product-info"><div class="seller-product-name">${esc(p.name)}</div><div class="seller-product-meta">${fmt(p.price)} · ${esc(cat?.short || '—')} · ${(p.images || []).length} photo(s)</div></div>
         <div class="seller-product-actions"><button class="secondary-btn" onclick="editProduct('${esc(p.id)}')">Modifier</button><button class="danger-btn" onclick="deleteProduct('${esc(p.id)}')">Suppr.</button></div>
       </div>`;
     }).join('') || '<div class="empty-state"><h3>Aucun article</h3><p>Cliquez sur « Nouvel article » pour commencer.</p></div>'}
@@ -2773,13 +2783,12 @@ function renderSellerProducts(box){
 }
 function startNewProduct(){
   editingProductId = '__new__';
-  productDraft = {id:uid(),name:'',price:'',oldPrice:'',categoryId:state.categories[0]?.id || '',sizes:['Unique'],description:'',images:['','',''],badge:'',paymentMethod:'delivery'};
+  productDraft = {id:uid(),name:'',price:'',oldPrice:'',categoryId:state.categories[0]?.id || '',sizes:['Unique'],description:'',images:['','',''],badge:''};
   renderSeller();
 }
 function editProduct(id){
   const p = state.products.find(x => x.id === id); if(!p) return;
   editingProductId = id; productDraft = clone(p);
-  productDraft.paymentMethod = paymentCode(p);
   productDraft.images = [...(p.images || []),'','',''].slice(0,3);
   renderSeller();
 }
@@ -2803,7 +2812,6 @@ function renderProductEditor(box){
       <div class="field"><label>Prix (FCFA) *</label><input id="pPrice" type="number" min="0" class="input" value="${esc(d.price)}" placeholder="18500"></div>
       <div class="field"><label>Ancien prix (facultatif)</label><input id="pOld" type="number" min="0" class="input" value="${esc(d.oldPrice)}" placeholder="24000"></div>
       <div class="field"><label>Catégorie</label><select id="pCat" class="input">${state.categories.map(c => `<option value="${esc(c.id)}" ${c.id === d.categoryId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Paiement pour cet article</label><select id="pPaymentMethod" class="input"><option value="delivery" ${(d.paymentMethod || 'delivery') === 'delivery' ? 'selected' : ''}>Paiement à la livraison</option><option value="wave" ${d.paymentMethod === 'wave' ? 'selected' : ''}>Paiement par Wave</option></select><div class="help-text">L’admin choisit le mode demandé pour cet article.</div></div>
       <div class="field"><label>Badge</label><select id="pBadge" class="input">${['','Nouveau','Promo','Best-seller'].map(b => `<option value="${b}" ${d.badge === b ? 'selected' : ''}>${b || 'Aucun'}</option>`).join('')}</select></div>
       <div class="field" style="grid-column:1/-1"><label>Tailles / Formats (séparés par des virgules)</label><input id="pSizes" class="input" value="${esc((d.sizes || []).join(', '))}" placeholder="S, M, L, XL  ou  39, 40, 41, 42  ou  Unique"></div>
       <div class="field" style="grid-column:1/-1"><label>Description</label><textarea id="pDesc" class="input" rows="3" placeholder="Détails du produit...">${esc(d.description)}</textarea></div>
@@ -2850,7 +2858,7 @@ function saveProduct(){
   const sizes = document.getElementById('pSizes').value.split(',').map(s => s.trim()).filter(Boolean);
   const images = (d.images || []).filter(Boolean).slice(0,3);
   if(images.length < 2) return toast('Ajoutez au moins 2 photos pour cet article');
-  const obj = {id:d.id,name,price,oldPrice,categoryId:document.getElementById('pCat').value,badge:document.getElementById('pBadge').value,paymentChoice:'admin_choisit',paymentMethod:document.getElementById('pPaymentMethod').value === 'wave' ? 'wave' : 'delivery',sizes:sizes.length ? sizes : ['Unique'],description:document.getElementById('pDesc').value.trim(),images};
+  const obj = {id:d.id,name,price,oldPrice,categoryId:document.getElementById('pCat').value,badge:document.getElementById('pBadge').value,sizes:sizes.length ? sizes : ['Unique'],description:document.getElementById('pDesc').value.trim(),images};
   const idx = state.products.findIndex(p => p.id === d.id);
   if(idx >= 0) state.products[idx] = obj; else state.products.push(obj);
   editingProductId = null; productDraft = null;

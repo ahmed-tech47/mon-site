@@ -158,6 +158,11 @@ const PAYMENT_DELIVERY = 'Paiement à la livraison';
 const PAYMENT_WAVE = 'Paiement par Wave';
 const paymentCode = (value: unknown): string => /wave/i.test(String(value ?? '')) ? 'wave' : 'delivery';
 const paymentLabel = (code: string): string => code === 'wave' ? PAYMENT_WAVE : PAYMENT_DELIVERY;
+// Wave est proposé au client seulement si l'administrateur a renseigné un numéro ou un lien.
+const waveConfigured = (config: Record<string, unknown>): boolean => {
+  const phones = (config.phones && typeof config.phones === 'object' ? config.phones : {}) as Record<string, unknown>;
+  return Boolean(str(phones.wave, 40) || str(config.waveLink, 500));
+};
 
 function hasCompleteCustomerInfo(order: Record<string, unknown>) {
   return ['customer_name', 'customer_phone', 'customer_address', 'customer_city']
@@ -176,6 +181,7 @@ async function sanitizeOrderItems(rawItems: unknown) {
   if (!Array.isArray(rawItems) || !rawItems.length) throw badRequest('empty_order');
   const storeRows = await restGet(STORE_TABLE, 'select=data&id=eq.main&limit=1');
   const products = Array.isArray(storeRows?.[0]?.data?.products) ? storeRows[0].data.products : [];
+  const config = (storeRows?.[0]?.data?.config && typeof storeRows[0].data.config === 'object' ? storeRows[0].data.config : {}) as Record<string, unknown>;
   const items: Array<Record<string, unknown>> = [];
   for (const raw of rawItems.slice(0, 50)) {
     const it = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -188,10 +194,10 @@ async function sanitizeOrderItems(rawItems: unknown) {
     if (allowedSizes.length && !allowedSizes.includes(size)) throw badRequest('invalid_size');
     const price = Math.round(Number(product.price));
     if (!Number.isFinite(price) || price < 0) throw badRequest('invalid_price');
-    items.push({ productId, name: str(product.name, 200), size, qty, price, paymentMethod: paymentCode(product.paymentMethod ?? product.payment_method) });
+    items.push({ productId, name: str(product.name, 200), size, qty, price });
   }
   if (!items.length) throw badRequest('empty_order');
-  return items;
+  return { items, config };
 }
 
 Deno.serve(async (req: Request) => {
@@ -315,20 +321,15 @@ Deno.serve(async (req: Request) => {
     if (action === 'submit-order') {
       const o = (body.order && typeof body.order === 'object' ? body.order : {}) as Record<string, unknown>;
       // Les prix, les noms et les quantités sont validés contre le catalogue serveur.
-      const items = await sanitizeOrderItems(o.items);
+      const { items, config } = await sanitizeOrderItems(o.items);
       const total = items.reduce((sum: number, item: Record<string, unknown>) => sum + Number(item.price) * Number(item.qty), 0);
       if (!Number.isFinite(total) || total <= 0 || total > 10000000) throw badRequest('invalid_total');
       const methodInput = str(o.method, 60);
-      // Le mode est défini par le catalogue administrateur, pas par le client.
-      // Une commande ne peut pas mélanger livraison et Wave dans un même message.
-      const itemMethods = [...new Set(items.map((item) => String(item.paymentMethod)))];
-      if (itemMethods.length !== 1) throw badRequest('payment_method_mixed');
-      const itemMethod = itemMethods[0];
+      // Le client choisit Wave ou le paiement à la livraison ; Orange Money n'est pas proposé.
       if (/orange/i.test(methodInput)) throw badRequest('payment_method_unavailable');
-      const requestedMethod = methodInput ? paymentCode(methodInput) : itemMethod;
-      if (methodInput && (!/wave|livraison|delivery|cod/i.test(methodInput) || requestedMethod !== itemMethod)) {
-        throw badRequest('payment_method_unavailable');
-      }
+      if (methodInput && !/wave|livraison|delivery|cod/i.test(methodInput)) throw badRequest('payment_method_unavailable');
+      const itemMethod = methodInput ? paymentCode(methodInput) : 'delivery';
+      if (itemMethod === 'wave' && !waveConfigured(config)) throw badRequest('payment_method_unavailable');
       const method = paymentLabel(itemMethod);
       const split = { deposit: 0, remaining: total };
       const validationSource = str(o.validation_source, 30) || 'info';
